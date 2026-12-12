@@ -1,6 +1,6 @@
 [project]
 name = "ponto"
-version = "0.2.0"
+version = "0.2.1"
 description = "Capture-invisible real-time teleprompter assistant for interviews, meetings, and presentations"
 readme = "README.md"
 license = "GPL-3.0-or-later"
