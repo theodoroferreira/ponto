@@ -1,4 +1,4 @@
-"""Page 6: General (interface language, audio sources via pactl, silence debounce, résumé, language, compaction)."""
+"""Page 6: General (appearance, interface language, audio sources via pactl, silence debounce, résumé, language, compaction)."""
 
 from __future__ import annotations
 
@@ -15,8 +15,10 @@ from ...i18n import available, grouped, localize, message_of, t
 from ...store import set_config_value
 from ..devices import list_audio_sources
 from ..gsettings import read_language
+from ..theme import normalize_theme_setting
 from ..widgets import (
     GroupBox,
+    SegmentedControl,
     SliderRow,
     ValueDropdown,
     make_button,
@@ -69,6 +71,27 @@ class GeneralPage(Gtk.Box):
                 t("general.intro"),
             )
         )
+
+        # ---- Appearance
+        appearance_group = GroupBox()
+        self._theme_seg = SegmentedControl(
+            [
+                ("auto", t("general.theme_auto")),
+                ("light", t("general.theme_light")),
+                ("dark", t("general.theme_dark")),
+            ],
+            normalize_theme_setting(self._ctx.settings.get_string("theme")),
+            self._on_theme,
+        )
+        appearance_group.add_row(
+            make_row(
+                t("general.theme"),
+                t("general.theme_desc"),
+                self._theme_seg,
+            )
+        )
+        self.append(make_section(t("general.appearance"), appearance_group))
+        self._ctx.watch_setting("theme", self._sync_theme)
 
         # ---- Language
         language = read_language(self._ctx.settings)
@@ -190,6 +213,15 @@ class GeneralPage(Gtk.Box):
         self.append(make_section(t("general.context"), ctx_group))
 
         self._refresh_audio_async()
+
+    def _on_theme(self, value: str) -> None:
+        self._ctx.settings.set_string("theme", value)
+        self._ctx.flash_status(t("status.applied"))
+
+    def _sync_theme(self) -> None:
+        self._theme_seg.set_selected(
+            normalize_theme_setting(self._ctx.settings.get_string("theme"))
+        )
 
     def _refresh_audio_async(self) -> None:
         def worker() -> None:
