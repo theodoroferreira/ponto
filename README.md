@@ -71,7 +71,7 @@ You also need [`uv`](https://docs.astral.sh/uv/) and these system packages:
 
 ```bash
 sudo apt install pulseaudio-utils pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire \
-  python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libglib2.0-bin
+  python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 libglib2.0-bin
 ```
 
 ```bash

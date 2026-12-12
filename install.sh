@@ -14,8 +14,8 @@ command -v uv >/dev/null || { echo "uv not found: https://docs.astral.sh/uv/"; e
 command -v parec >/dev/null || { echo "parec not found (package pulseaudio-utils)"; exit 1; }
 command -v gst-launch-1.0 >/dev/null || { echo "gst-launch-1.0 not found (packages gstreamer1.0-tools and gstreamer1.0-pipewire)"; exit 1; }
 command -v pw-dump >/dev/null || { echo "pw-dump not found (package pipewire-bin)"; exit 1; }
-/usr/bin/python3 -c "import gi; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1'); from gi.repository import Gtk, Adw" 2>/dev/null || {
-    echo "GTK4/libadwaita for Python not found (packages python3-gi, gir1.2-gtk-4.0 and gir1.2-adw-1)"
+/usr/bin/python3 -c "import gi, gi._gi_cairo; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1'); from gi.repository import Gtk, Adw" 2>/dev/null || {
+    echo "GTK4/libadwaita for Python not found (packages python3-gi, python3-gi-cairo, gir1.2-gtk-4.0 and gir1.2-adw-1)"
     exit 1
 }
 

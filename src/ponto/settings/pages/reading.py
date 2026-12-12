@@ -105,7 +105,7 @@ class ReadingPage(Gtk.Box):
                 t("reading.follow"),
                 t("reading.follow_desc"),
                 self._follow_sw,
-                badge=(t("reading.beta"), "accent"),
+                badge=(t("badge.beta"), "accent"),
             )
         )
 

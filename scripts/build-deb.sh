@@ -183,7 +183,7 @@ Architecture: $ARCH
 Maintainer: Theodoro Ferreira <96368107+theodoroferreira@users.noreply.github.com>
 Homepage: https://github.com/theodoroferreira/ponto
 Installed-Size: $INSTALLED_KB
-Depends: python3 (>= ${PY_MAJMIN}~), python3 (<< ${PY_NEXT_MINOR}~), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-shell (>= 50~), gnome-shell (<< 51~), pulseaudio-utils, pipewire-bin, gstreamer1.0-tools, gstreamer1.0-pipewire, libglib2.0-bin
+Depends: python3 (>= ${PY_MAJMIN}~), python3 (<< ${PY_NEXT_MINOR}~), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-shell (>= 50~), gnome-shell (<< 51~), pulseaudio-utils, pipewire-bin, gstreamer1.0-tools, gstreamer1.0-pipewire, libglib2.0-bin
 Description: Capture-invisible real-time teleprompter assistant for GNOME 50
  Real-time teleprompter and AI assistant overlay for Ubuntu with GNOME Shell 50
  on Wayland. Listens to audio, captures screen context on demand, and renders
