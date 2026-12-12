@@ -75,6 +75,23 @@ def test_list_models_error_never_leaks_key():
     assert res.models == []
 
 
+def test_list_models_error_translates_on_display():
+    from ponto import i18n
+
+    def fake_open(req, timeout=10):
+        raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, BytesIO(b"{}"))
+
+    i18n.use("en")
+    try:
+        empty = list_models("   ", opener=fake_open)
+        refused = list_models("AIzaKey", opener=fake_open)
+        i18n.use("pt_BR")
+        assert i18n.localize(empty.error) == "Chave vazia"
+        assert i18n.localize(refused.error) == "Chave recusada (HTTP 401)"
+    finally:
+        i18n.use("en")
+
+
 @pytest.mark.parametrize(
     ("provider", "host", "header", "value", "ids", "kept"),
     [

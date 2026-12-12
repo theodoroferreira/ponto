@@ -57,6 +57,8 @@ eq('raw error', tr(wire({error: 'HTTP 500', error_code: null}, 'error')), 'HTTP 
 eq('older engine', tr(wire({error: 'sem rosto'}, 'error')), 'sem rosto');
 eq('newer engine', tr(wire({error: 'new thing', error_code: 'error.not_here_yet'}, 'error')), 'new thing');
 eq('odd params', tr(wire({error: 'x', error_code: 'error.no_key', error_params: null}, 'error')), 'sem chave de API');
+eq('null params direct', tr({text: 'x', code: 'error.missing_key', params: null}), 'sem chave de API do {provider}');
+eq('prototype key ignored', [t('toString'), tr({text: 'fallback', code: 'toString'})], ['toString', 'fallback']);
 eq('tr plain', [tr('text'), tr(null), tr(undefined)], ['text', null, null]);
 eq('decimal', decimal(1.5), '1,5');
 use('en');

@@ -148,6 +148,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                 "changed::language", lambda *_a: GLib.idle_add(self._on_language_changed)
             )
         self._interface.connect("changed::color-scheme", lambda *_a: self._apply_theme())
+        self.connect("notify::visible-dialog", lambda *_a: self.apply_pending_language())
         self.connect("notify::is-active", self._on_window_active)
         self.connect("close-request", self._on_close_request)
 
@@ -205,6 +206,9 @@ class SettingsWindow(Adw.ApplicationWindow):
         if code == i18n.current():
             return
         i18n.use(code)
+        for page in self._pages.values():
+            if hasattr(page, "cleanup"):
+                page.cleanup()
         self._ctx.drop_listeners()
         self._nav_buttons.clear()
         self._pages.clear()

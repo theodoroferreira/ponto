@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-from ..i18n import t
+from ..i18n import msg
 
 _URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
@@ -69,7 +69,7 @@ def list_models(
 ) -> ModelListResult:
     secret = api_key.strip()
     if not secret:
-        return ModelListResult(ok=False, models=[], error=t("keys.test_empty"))
+        return ModelListResult(ok=False, models=[], error=msg("keys.test_empty"))
     req = urllib.request.Request(
         _URLS[provider],
         headers={**_auth_headers(provider, secret), "Accept": "application/json"},
@@ -81,7 +81,7 @@ def list_models(
             payload = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         if exc.code in (400, 401, 403):
-            return ModelListResult(ok=False, models=[], error=t("keys.test_refused_http", code=exc.code))
+            return ModelListResult(ok=False, models=[], error=msg("keys.test_refused_http", code=exc.code))
         return ModelListResult(ok=False, models=[], error=_scrub(f"HTTP {exc.code}", secret))
     except Exception as exc:
         return ModelListResult(ok=False, models=[], error=_scrub(type(exc).__name__, secret))

@@ -382,6 +382,8 @@ class AssistantsPage(Gtk.Box):
             self._draft_auto = text
         self._prompt_dirty = self._draft_ask != cur.ask or self._draft_auto != cur.auto
         self._update_save_btn()
+        if not self._prompt_dirty:
+            self._ctx.window.apply_pending_language()
 
     def _save_prompt(self) -> None:
         cur = self._current()
@@ -427,6 +429,7 @@ class AssistantsPage(Gtk.Box):
         self._persist(t("assistants.created"))
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
     def _duplicate_current(self) -> None:
         cur = self._current()
@@ -452,6 +455,7 @@ class AssistantsPage(Gtk.Box):
         self._persist(t("assistants.duplicated"))
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
     def _restore_current(self) -> None:
         cur = self._current()
@@ -466,6 +470,7 @@ class AssistantsPage(Gtk.Box):
         self._persist(t("assistants.restored"))
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
     def _confirm_delete_current(self) -> None:
         cur = self._current()
@@ -489,9 +494,15 @@ class AssistantsPage(Gtk.Box):
             self._persist(t("assistants.deleted"))
             self._rebuild_list()
             self._load_current_into_editor()
+            self._ctx.window.apply_pending_language()
 
         dialog.connect("response", on_resp)
         dialog.present(self._ctx.window)
+
+    def cleanup(self) -> None:
+        if self._name_timer_id:
+            GLib.source_remove(self._name_timer_id)
+            self._name_timer_id = 0
 
     def on_theme_changed(self) -> None:
         self._rebuild_list()

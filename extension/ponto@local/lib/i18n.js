@@ -44,12 +44,14 @@ export function resolve(setting, preferred, codes) {
     return FALLBACK;
 }
 
-const lookup = key => catalogs[language]?.[key] || catalogs[FALLBACK]?.[key];
+const own = (obj, key) => obj && Object.hasOwn(obj, key) ? obj[key] : undefined;
+const lookup = key => own(catalogs[language], key) || own(catalogs[FALLBACK], key);
 
 // Text in the current language, else in English, else the key itself.
 export function t(key, params = {}) {
+    const map = params ?? {};
     return (lookup(key) ?? key).replace(/\{(\w+)\}/g,
-        (all, name) => Object.hasOwn(params, name) ? String(params[name]) : all);
+        (all, name) => Object.hasOwn(map, name) ? String(map[name]) : all);
 }
 
 // A text field of an engine message: {text, code, params}, or null.
@@ -66,7 +68,7 @@ export function tr(value) {
         return null;
     if (typeof value === 'string')
         return value;
-    return value.code && lookup(value.code) ? t(value.code, value.params) : value.text;
+    return value.code && lookup(value.code) ? t(value.code, value.params ?? {}) : value.text;
 }
 
 export function decimal(value) {

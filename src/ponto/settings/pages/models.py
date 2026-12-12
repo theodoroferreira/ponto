@@ -441,7 +441,7 @@ class ModelsPage(Gtk.Box):
             self._refresh_model_dropdowns()
             self._ctx.flash_status(t("keys.test_ok", n=len(res.models)))
         elif not res.ok:
-            self._ctx.flash_status(res.error or t("keys.test_refused"))
+            self._ctx.flash_status(localize(res.error) if res.error else t("keys.test_refused"))
         if kid == self._switch_when_valid:
             self._switch_when_valid = ""
             if res.ok and target is not None:
