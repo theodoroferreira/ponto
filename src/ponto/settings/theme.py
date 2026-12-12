@@ -86,6 +86,13 @@ WALL_SMALL = (
 )
 
 
+THEME_OPTIONS: tuple[str, ...] = ("auto", "light", "dark")
+
+
+def normalize_theme_setting(value: str) -> str:
+    return value if value in THEME_OPTIONS else "auto"
+
+
 def resolve_theme_name(setting: str, color_scheme: str) -> str:
     if setting in ("dark", "light"):
         return setting

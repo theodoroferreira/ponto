@@ -10,15 +10,26 @@ from ponto.server import SocketServer
 from ponto.settings.engine import EngineConnection
 from ponto.settings.logos import logo_svg
 from ponto.settings.modelsapi import list_models
-from ponto.settings.theme import TOKENS, build_css, resolve_theme_name
+from ponto.settings.theme import (
+    THEME_OPTIONS,
+    TOKENS,
+    build_css,
+    normalize_theme_setting,
+    resolve_theme_name,
+)
 
 
 def test_theme_tokens_and_css():
     assert set(TOKENS) == {"dark", "light"}
+    assert THEME_OPTIONS == ("auto", "light", "dark")
     for name in ("dark", "light"):
         css = build_css(name)
         assert TOKENS[name]["accent"] in css
         assert "border-radius: 20px" in css
+    assert normalize_theme_setting("auto") == "auto"
+    assert normalize_theme_setting("light") == "light"
+    assert normalize_theme_setting("dark") == "dark"
+    assert normalize_theme_setting("unknown") == "auto"
     assert resolve_theme_name("dark", "prefer-light") == "dark"
     assert resolve_theme_name("light", "prefer-dark") == "light"
     assert resolve_theme_name("auto", "prefer-dark") == "dark"

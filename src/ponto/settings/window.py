@@ -142,7 +142,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._build_pages()
         self._select_section(self._active_section, force=True)
 
-        self._ctx.settings.connect("changed::theme", lambda *_a: self._apply_theme())
+        self._ctx.settings.connect("changed::theme", lambda *_a: self._on_theme_setting_changed())
         if read_language(self._ctx.settings) is not None:
             self._ctx.settings.connect(
                 "changed::language", lambda *_a: GLib.idle_add(self._on_language_changed)
@@ -156,6 +156,10 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._refresh_ponto_status()
 
     # ---- theme -------------------------------------------------------------
+
+    def _on_theme_setting_changed(self) -> None:
+        self._force_theme = None
+        self._apply_theme()
 
     def _resolve_theme(self) -> str:
         if self._force_theme in ("dark", "light"):
