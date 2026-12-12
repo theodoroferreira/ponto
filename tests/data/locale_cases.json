@@ -1,0 +1,12 @@
+[
+  {"setting": "auto", "preferred": ["en_US.UTF-8", "en_US", "en.UTF-8", "en", "C"], "codes": ["en", "pt_BR"], "want": "en"},
+  {"setting": "auto", "preferred": ["pt_BR.UTF-8", "pt_BR", "pt", "C"], "codes": ["en", "pt_BR"], "want": "pt_BR"},
+  {"setting": "auto", "preferred": ["pt_PT", "pt"], "codes": ["en", "pt_BR"], "want": "pt_BR"},
+  {"setting": "auto", "preferred": ["pt_PT"], "codes": ["en", "pt", "pt_BR"], "want": "pt"},
+  {"setting": "auto", "preferred": ["ca_ES@valencia", "es"], "codes": ["en", "es"], "want": "es"},
+  {"setting": "auto", "preferred": ["de_DE", "pt_BR"], "codes": ["en", "pt_BR"], "want": "pt_BR"},
+  {"setting": "auto", "preferred": ["C"], "codes": ["en", "pt_BR"], "want": "en"},
+  {"setting": "auto", "preferred": [], "codes": ["en", "pt_BR"], "want": "en"},
+  {"setting": "pt_BR", "preferred": ["en_US"], "codes": ["en", "pt_BR"], "want": "pt_BR"},
+  {"setting": "xx", "preferred": ["pt_BR"], "codes": ["en", "pt_BR"], "want": "pt_BR"}
+]

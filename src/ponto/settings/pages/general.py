@@ -1,4 +1,4 @@
-"""Page 6: Áudio e pauta (audio sources via pactl, silence debounce, résumé, language, compaction)."""
+"""Page 6: General (interface language, audio sources via pactl, silence debounce, résumé, language, compaction)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,11 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
-from ...config import ConfigError, resume_file
+from ...config import RESUME_MAX_CHARS, ConfigError, resume_file
+from ...i18n import available, grouped, localize, message_of, t
 from ...store import set_config_value
 from ..devices import list_audio_sources
+from ..gsettings import read_language
 from ..widgets import (
     GroupBox,
     SliderRow,
@@ -49,7 +51,11 @@ def _pretty_path(path: Path) -> str:
 
 
 def _fmt_tokens(n: int) -> str:
-    return f"{n:,}".replace(",", ".") + " tokens"
+    return t("general.tokens", n=grouped(n))
+
+
+def _notes_label(path: str) -> str:
+    return t("general.notes_limit", path=path, n=grouped(RESUME_MAX_CHARS))
 
 
 class GeneralPage(Gtk.Box):
@@ -59,43 +65,63 @@ class GeneralPage(Gtk.Box):
 
         self.append(
             make_page_header(
-                "Áudio e pauta",
-                "O que o Ponto ouve e o contexto que vai junto em toda resposta.",
+                t("nav.general"),
+                t("general.intro"),
             )
         )
 
-        # ---- Áudio
+        # ---- Language
+        language = read_language(self._ctx.settings)
+        if language is not None:
+            languages = available()
+            if language not in dict(languages):
+                language = "auto"
+            language_group = GroupBox()
+            language_group.add_row(
+                make_row(
+                    t("general.ui_language"),
+                    t("general.ui_language_desc"),
+                    ValueDropdown(
+                        [("auto", t("general.ui_language_auto")), *languages],
+                        language,
+                        lambda v: self._ctx.settings.set_string("language", v),
+                    ),
+                )
+            )
+            self.append(make_section(t("general.language"), language_group))
+
+        # ---- Audio
         audio_group = GroupBox()
         self._mic_dd = ValueDropdown(
-            [("@DEFAULT_SOURCE@", "Padrão do sistema")],
+            [("@DEFAULT_SOURCE@", t("general.mic_default"))],
             self._ctx.cfg.mic_source,
             lambda v: self._save_cfg("mic_source", v),
         )
         audio_group.add_row(
             make_row(
-                "Microfone",
-                "Use fones: com caixas de som o mic capta o outro lado",
+                t("general.mic"),
+                t("general.mic_desc"),
                 self._mic_dd,
             )
         )
 
         self._desktop_dd = ValueDropdown(
-            [("@DEFAULT_MONITOR@", "Saída padrão (monitor)")],
+            [("@DEFAULT_MONITOR@", t("general.desktop_default"))],
             self._ctx.cfg.desktop_source,
             lambda v: self._save_cfg("desktop_source", v),
         )
         audio_group.add_row(
             make_row(
-                "Áudio do desktop",
-                "A voz de quem está na chamada",
+                t("general.desktop"),
+                t("general.desktop_desc"),
                 self._desktop_dd,
             )
         )
 
         # Silence slider restarts listening -> debounced 500 ms per plan.
         self._silence_slider = SliderRow(
-            "Silêncio que encerra uma fala",
-            "Menos = respostas mais cedo; mais = menos cortes",
+            t("general.silence"),
+            t("general.silence_desc"),
             300,
             2000,
             100,
@@ -105,20 +131,20 @@ class GeneralPage(Gtk.Box):
             debounce_ms=500,
         )
         audio_group.add_row(self._silence_slider.widget)
-        self.append(make_section("Áudio", audio_group))
+        self.append(make_section(t("general.audio"), audio_group))
 
-        # ---- Pauta e contexto
+        # ---- Notes and context
         ctx_group = GroupBox()
         rpath = resume_file(self._ctx.cfg, self._ctx.config_dir)
         self._resume_sub = Gtk.Label(
-            label=f"{_pretty_path(rpath)} · até 20 mil caracteres",
+            label=_notes_label(_pretty_path(rpath)),
             xalign=0.0,
             wrap=True,
         )
         self._resume_sub.add_css_class("ponto-mono-small")
         resume_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         resume_text.set_hexpand(True)
-        rt = Gtk.Label(label="Arquivo da pauta", xalign=0.0)
+        rt = Gtk.Label(label=t("general.notes"), xalign=0.0)
         rt.add_css_class("ponto-row-title")
         resume_text.append(rt)
         resume_text.append(self._resume_sub)
@@ -127,8 +153,8 @@ class GeneralPage(Gtk.Box):
         resume_row.add_css_class("ponto-row")
         resume_row.set_valign(Gtk.Align.CENTER)
         resume_row.append(resume_text)
-        resume_row.append(make_button("Abrir", self._open_resume))
-        resume_row.append(make_button("Escolher…", self._choose_resume))
+        resume_row.append(make_button(t("general.open"), self._open_resume))
+        resume_row.append(make_button(t("general.choose"), self._choose_resume))
         ctx_group.add_row(resume_row)
 
         lang_opts = [(lang, lang) for lang in LANGUAGES]
@@ -139,8 +165,8 @@ class GeneralPage(Gtk.Box):
         )
         ctx_group.add_row(
             make_row(
-                "Linguagem padrão",
-                "Quando a pergunta não diz qual usar",
+                t("general.code_language"),
+                t("general.code_language_desc"),
                 self._lang_dd,
             )
         )
@@ -156,12 +182,12 @@ class GeneralPage(Gtk.Box):
         )
         ctx_group.add_row(
             make_row(
-                "Resumir a conversa acima de",
-                "Falas antigas viram resumo para caber no contexto",
+                t("general.compact"),
+                t("general.compact_desc"),
                 self._limit_dd,
             )
         )
-        self.append(make_section("Pauta e contexto", ctx_group))
+        self.append(make_section(t("general.context"), ctx_group))
 
         self._refresh_audio_async()
 
@@ -186,32 +212,34 @@ class GeneralPage(Gtk.Box):
         try:
             self._ctx.cfg = set_config_value(self._ctx.config_path, key, value)
             self._ctx.engine.reload()
-            self._ctx.flash_status("Alterações aplicadas na hora")
+            self._ctx.flash_status(t("status.applied"))
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
 
     def _open_resume(self) -> None:
         path = resume_file(self._ctx.cfg, self._ctx.config_dir)
         if not path.exists():
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("# Pauta e contexto\n\n", encoding="utf-8")
+                path.write_text(t("general.notes_template"), encoding="utf-8")
             except OSError as exc:
-                self._ctx.flash_status(f"Não foi possível criar {path.name}: {exc.strerror}")
+                self._ctx.flash_status(
+                    t("general.create_failed", name=path.name, detail=exc.strerror)
+                )
                 return
         try:
             Gio.AppInfo.launch_default_for_uri(path.resolve().as_uri(), None)
         except Exception as exc:
-            self._ctx.flash_status(f"Não foi possível abrir: {exc}")
+            self._ctx.flash_status(t("general.open_failed", detail=exc))
 
     def _choose_resume(self) -> None:
-        dialog = Gtk.FileDialog(title="Escolher arquivo da pauta")
+        dialog = Gtk.FileDialog(title=t("general.choose_title"))
         flt = Gtk.FileFilter()
-        flt.set_name("Markdown e texto (*.md, *.txt)")
+        flt.set_name(t("general.filter_text"))
         flt.add_pattern("*.md")
         flt.add_pattern("*.txt")
         flt_all = Gtk.FileFilter()
-        flt_all.set_name("Todos os arquivos")
+        flt_all.set_name(t("general.filter_all"))
         flt_all.add_pattern("*")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(flt)
@@ -230,6 +258,6 @@ class GeneralPage(Gtk.Box):
                 return
             pretty = _pretty_path(Path(chosen))
             self._save_cfg("resume_path", pretty)
-            self._resume_sub.set_label(f"{pretty} · até 20 mil caracteres")
+            self._resume_sub.set_label(_notes_label(pretty))
 
         dialog.open(self._ctx.window, None, on_done)

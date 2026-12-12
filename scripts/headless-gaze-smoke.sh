@@ -17,6 +17,7 @@ ENGINE_LOG=$(mktemp -t ponto-gaze-engine.XXXXXX)
 
 rm -rf "$EXT/ponto@local" "$EXT/gazeprobe@local"
 cp -r "$REPO/extension/ponto@local" "$EXT/ponto@local"
+cp -r "$REPO/src/ponto/locales" "$EXT/ponto@local/locales"
 glib-compile-schemas "$EXT/ponto@local/schemas"
 cp -r "$REPO/extension/tests/gazeprobe@local" "$EXT/gazeprobe@local"
 
@@ -26,7 +27,7 @@ ENGINE=$!
 sleep 2
 export SMOKE_LOG=$LOG
 dbus-run-session -- bash -c '
-  export GSETTINGS_BACKEND=memory
+  export GSETTINGS_BACKEND=memory LANGUAGE=en
   gnome-shell --headless --virtual-monitor 1920x1080 --wayland-display ponto-gaze --mode=ubuntu >"$SMOKE_LOG" 2>&1 &
   PID=$!
   sleep 8
@@ -44,8 +45,8 @@ ERRORS=$(grep -E "JS ERROR|JS WARNING|TypeError|ReferenceError|SyntaxError|Gjs-C
 expect() { grep -q "GAZEPROBE $1" "$LOG" || { echo "missing: $1"; FAIL=1; }; }
 FAIL=0
 expect "after toggle: wanted=true calibrating=true rootVisible=false"
-expect "after calibration: wanted=true calibrating=false toast=Calibrado · erro ~120 px rootVisible=true children=1"
-expect "following: .* follow=true status=Parado gaze=green"
+expect "after calibration: wanted=true calibrating=false toast=Calibrated · error ~120 px rootVisible=true children=1"
+expect "following: .* follow=true status=Idle gaze=green"
 expect "after manual move: wanted=false"
 expect "cancelled: calibrating=false wanted=false rootVisible=true children=1"
 expect "DONE"

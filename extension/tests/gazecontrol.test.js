@@ -1,6 +1,12 @@
 // Run: gjs -m extension/tests/gazecontrol.test.js
+import GLib from 'gi://GLib';
 import System from 'system';
 import {GazeController, SETTLE_MS, calibrationTiming} from '../ponto@local/lib/gazecontrol.js';
+import {setCatalogs} from '../ponto@local/lib/i18n.js';
+import {loadCatalogs} from '../ponto@local/lib/locales.js';
+
+setCatalogs(loadCatalogs(GLib.build_filenamev([
+    GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]), '..', '..', 'src/ponto/locales'])));
 
 let failures = 0;
 function eq(name, got, want) {
@@ -209,16 +215,17 @@ const OFF = {type: 'gaze', on: false};
     c.onCalibration({type: 'calibration', event: 'done', error_px: 87.4});
     eq('done: view gone, panel back', [views[0].destroyed, panel.calls.filter(x => x[0] === 'calibrating').at(-1)],
         [true, ['calibrating', false]]);
-    eq('done: flash', panel.calls.find(x => x[0] === 'flash'), ['flash', 'calibrado · erro ~87 px', 5000]);
+    eq('done: flash', panel.calls.find(x => x[0] === 'flash'), ['flash', 'calibrated · error ~87 px', 5000]);
     eq('done: gaze on', [sent.at(-1), c.wanted], [ON, true]);
     eq('done: not calibrating', c.calibrating, false);
 }
 {
     const {c, panel, sent, views} = calSetup();
     c.calibrate();
-    c.onCalibration({type: 'calibration', event: 'failed', reason: 'rosto não encontrado'});
+    c.onCalibration({type: 'calibration', event: 'failed', reason: 'face not found',
+        reason_code: 'calibration.no_face', reason_params: {}});
     eq('failed: flash', panel.calls.find(x => x[0] === 'flash'),
-        ['flash', 'calibração falhou: rosto não encontrado', 5000]);
+        ['flash', 'calibration failed: face not found', 5000]);
     eq('failed: off', [c.wanted, views[0].destroyed, sent.at(-1)], [false, true, OFF]);
 }
 {

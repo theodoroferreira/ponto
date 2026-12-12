@@ -6,6 +6,7 @@ import base64
 from collections.abc import AsyncIterator, Mapping
 from typing import Protocol
 
+from .i18n import msg
 from .providers import get_provider, provider_of, reads_images
 
 
@@ -117,7 +118,7 @@ class ClaudeLLM:
                 yield chunk
             final = await response.get_final_message()
         if final.stop_reason == "refusal":
-            raise FinalError("o Claude recusou este pedido")
+            raise FinalError(msg("error.refused", provider="Claude"))
 
 
 class OpenAILLM:
@@ -149,10 +150,10 @@ class OpenAILLM:
             if event.type == "response.output_text.delta":
                 yield event.delta
             elif event.type == "response.refusal.done":
-                raise FinalError("o ChatGPT recusou este pedido")
+                raise FinalError(msg("error.refused", provider="ChatGPT"))
             elif event.type == "response.failed":
                 error = event.response.error
-                raise RuntimeError(error.message if error else "resposta falhou")
+                raise RuntimeError(error.message if error else msg("error.answer_failed"))
             elif event.type == "error":
                 raise RuntimeError(event.message)
 
@@ -173,7 +174,7 @@ class DeepSeekLLM:
         content: str | list[dict] = text
         if image_png is not None:
             if not reads_images(model):
-                raise FinalError(f"{model} não lê imagem")
+                raise FinalError(msg("error.text_only_model", model=model))
             content = [
                 {"type": "image_url", "image_url": {"url": _data_url(image_png)}},
                 {"type": "text", "text": text},
@@ -211,7 +212,7 @@ class RouterLLM:
         for model in models:
             provider = provider_of(model)
             if provider not in self._clients:
-                return f"sem chave de API do {get_provider(provider).name}"
+                return msg("error.missing_key", provider=get_provider(provider).name)
         return None
 
     async def stream(

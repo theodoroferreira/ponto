@@ -1,7 +1,7 @@
 // Calibration drawn on the invisible layer (never captured), in the panel's
 // theme: a translucent veil over the screen (the windows below stay
 // visible), the nine points (done ones ticked, pending ones as rings, the
-// current one as a target with a progress ring), a "Cancelar calibração"
+// current one as a target with a progress ring), a "Cancel calibration"
 // button where the dock was, and a card with the instructions and the step.
 // The layer actor sits at the primary monitor's origin while this view
 // exists (see PanelView.setCalibrating), so positions are monitor coordinates.
@@ -13,6 +13,7 @@ import St from 'gi://St';
 
 import {calibrationPoints} from './gaze.js';
 import {SETTLE_MS} from './gazecontrol.js';
+import {t as _t, decimal} from './i18n.js';
 import {makeIcon} from './icons.js';
 import {glassStyle, parseColor, withAlpha} from './theme.js';
 
@@ -106,12 +107,12 @@ export class CalibrationView {
         // Cancel, where the dock was.
         const cancelBox = new St.BoxLayout({style: 'spacing: 8px;', y_align: Clutter.ActorAlign.CENTER});
         cancelBox.add_child(makeIcon('close', t.text, 14));
-        cancelBox.add_child(new St.Label({text: 'Cancelar calibração', y_align: Clutter.ActorAlign.CENTER}));
+        cancelBox.add_child(new St.Label({text: _t('calibration.cancel'), y_align: Clutter.ActorAlign.CENTER}));
         this._cancel = add(new St.Button({
             child: cancelBox,
             reactive: true,
             can_focus: false,
-            accessible_name: 'Cancelar calibração',
+            accessible_name: _t('calibration.cancel'),
             style: `${glassStyle(t, 'dock', opacity, CANCEL_HEIGHT / 2)} height: ${CANCEL_HEIGHT}px; ` +
                 `padding: 0 16px 0 12px; color: ${t.text}; font-size: 13px; font-weight: 600;`,
         }));
@@ -123,14 +124,13 @@ export class CalibrationView {
 
         // Instructions and step.
         const title = new St.Label({
-            text: 'Olhe para o ponto azul',
+            text: _t('calibration.title'),
             style: `font-size: 17px; font-weight: 700; color: ${t.text};`,
         });
         const secLabel = Number.isInteger(pointTimeSec)
-            ? String(pointTimeSec) : pointTimeSec.toFixed(1).replace('.', ',');
+            ? String(pointTimeSec) : decimal(pointTimeSec);
         const body = new St.Label({
-            text: `Mexa a cabeça como faria numa conversa. Ele passa sozinho em ~${secLabel} s; ` +
-                'não precisa apertar nada.',
+            text: _t('calibration.body', {seconds: secLabel}),
             style: `font-size: 14px; color: ${t.text2};`,
         });
         body.clutter_text.line_wrap = true;
@@ -198,7 +198,7 @@ export class CalibrationView {
         const t = this._theme;
         this._stepBars.forEach((bar, i) => bar.set_style(
             `border-radius: 2px; background-color: ${i <= index ? t.accent : t.stepOff};`));
-        this._step.text = `Ponto ${index + 1} de ${total}`;
+        this._step.text = _t('calibration.step', {n: index + 1, total});
 
         this._started = GLib.get_monotonic_time() / 1000;
         this._progress = 0;

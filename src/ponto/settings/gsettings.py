@@ -6,7 +6,9 @@ import os
 import subprocess
 from pathlib import Path
 
-from gi.repository import Gio
+from gi.repository import Gio, GLib
+
+from ..i18n import available, resolve, t
 
 SCHEMA_ID = "org.gnome.shell.extensions.ponto"
 
@@ -22,6 +24,19 @@ def _candidate_schema_dirs() -> list[Path]:
     repo_schemas = Path(__file__).resolve().parents[3] / "extension/ponto@local/schemas"
     dirs.append(repo_schemas)
     return dirs
+
+
+def read_language(settings: Gio.Settings) -> str | None:
+    """The `language` setting; None while an older schema without it is still installed."""
+    if not settings.props.settings_schema.has_key("language"):
+        return None
+    return settings.get_string("language")
+
+
+def interface_language(settings: Gio.Settings | None = None) -> str:
+    """Language to show: the chosen one or, by default, the system's."""
+    chosen = read_language(settings) if settings is not None else None
+    return resolve(chosen or "auto", GLib.get_language_names(), dict(available()))
 
 
 def open_extension_settings() -> Gio.Settings:
@@ -46,5 +61,5 @@ def open_extension_settings() -> Gio.Settings:
             if schema is not None:
                 return Gio.Settings.new_full(schema, None, None)
     raise RuntimeError(
-        "Schema GSettings da extensão ponto@local não encontrado. Reinstale o Ponto ou rode ./install.sh."
+        t("error.no_schema")
     )

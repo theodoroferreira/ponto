@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .answer import ASK_PROMPTS, AUTO_PROMPTS
 from .config import Config, ConfigError, load_config
+from .i18n import Message, msg, t
 from .providers import is_provider
 
 KEYS_VERSION = 1
@@ -209,19 +210,21 @@ def load_keys(
         except (OSError, UnicodeDecodeError, ValueError) as exc:
             raise ConfigError(f"{path}: {exc}") from exc
         if not isinstance(raw, dict) or not isinstance(raw.get("keys"), list):
-            raise ConfigError(f"{path}: formato inválido")
+            raise ConfigError(msg("error.file_format", path=str(path)))
         out: list[ApiKey] = []
         for item in raw["keys"]:
             if not isinstance(item, dict):
-                raise ConfigError(f"{path}: item de chave inválido")
+                raise ConfigError(msg("error.key_item", path=str(path)))
             kid = item.get("id")
             name = item.get("name")
             secret = item.get("key")
             if not (isinstance(kid, str) and kid and isinstance(name, str) and isinstance(secret, str)):
-                raise ConfigError(f"{path}: chave incompleta")
+                raise ConfigError(msg("error.key_incomplete", path=str(path)))
             provider = item.get("provider", "gemini")  # files from before other providers
             if not is_provider(provider):
-                raise ConfigError(f"{path}: provedor desconhecido: {provider}")
+                raise ConfigError(
+                    msg("error.unknown_provider", path=str(path), provider=str(provider))
+                )
             out.append(
                 ApiKey(
                     id=kid,
@@ -242,7 +245,7 @@ def load_keys(
         secret = source.get("GEMINI_API_KEY", "").strip()
     if not secret:
         return []
-    imported = [ApiKey(id="principal", name="Principal", key=secret, active=True)]
+    imported = [ApiKey(id="principal", name=t("keys.imported_name"), key=secret, active=True)]
     if import_env:
         save_keys(config_dir, imported)
     return imported
@@ -306,12 +309,18 @@ class Assistant:
     auto: str
     builtin: bool
 
+    @property
+    def desc_code(self) -> str | None:
+        """Key of a built-in description, so it is shown translated; None once edited."""
+        return self.desc.code if isinstance(self.desc, Message) else None
+
     def public_dict(self) -> dict:
         return {
             "id": self.id,
             "name": self.name,
             "short": self.short or self.name[:12],
             "desc": self.desc,
+            "desc_code": self.desc_code,
             "width": self.width,
             "menu": self.menu,
         }
@@ -322,21 +331,21 @@ _BUILTIN_META: tuple[dict, ...] = (
         "id": "mixed",
         "name": "Mixed",
         "short": "Mixed",
-        "desc": "Adapta o formato: fala direta ou notas estruturadas.",
+        "desc": msg("assistant.mixed.desc"),
         "width": "answer",
     },
     {
         "id": "tech-candidate",
         "name": "Tech Candidate",
         "short": "Tech",
-        "desc": "Respostas faladas e curtas, no card estreito.",
+        "desc": msg("assistant.tech_candidate.desc"),
         "width": "narrow",
     },
     {
         "id": "leetcode",
         "name": "LeetCode Assistant",
         "short": "LeetCode",
-        "desc": "Notas detalhadas em tópicos, no card largo.",
+        "desc": msg("assistant.leetcode.desc"),
         "width": "wide",
     },
 )
@@ -391,11 +400,11 @@ def load_assistants(config_dir: Path) -> list[Assistant]:
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise ConfigError(f"{path}: {exc}") from exc
     if not isinstance(raw, dict):
-        raise ConfigError(f"{path}: formato inválido")
+        raise ConfigError(msg("error.file_format", path=str(path)))
 
     overrides = raw.get("overrides", {})
     if not isinstance(overrides, dict):
-        raise ConfigError(f"{path}: overrides inválido")
+        raise ConfigError(msg("error.overrides", path=str(path)))
     for aid, patch in overrides.items():
         if aid not in by_id or not isinstance(patch, dict):
             continue
@@ -406,19 +415,21 @@ def load_assistants(config_dir: Path) -> list[Assistant]:
             val = patch[field]
             if field == "menu":
                 if not isinstance(val, bool):
-                    raise ConfigError(f"{path}: {aid}.menu deve ser booleano")
+                    raise ConfigError(
+                        msg("error.must_be_bool", path=str(path), field=f"{aid}.menu")
+                    )
             elif not isinstance(val, str):
-                raise ConfigError(f"{path}: {aid}.{field} deve ser texto")
+                raise ConfigError(msg("error.must_be_text", path=str(path), field=f"{aid}.{field}"))
             setattr(target, field, val)
         _validate_assistant(target)
 
     custom = raw.get("custom", [])
     if not isinstance(custom, list):
-        raise ConfigError(f"{path}: custom inválido")
+        raise ConfigError(msg("error.custom", path=str(path)))
     seen = set(by_id)
     for entry in custom:
         if not isinstance(entry, dict):
-            raise ConfigError(f"{path}: assistente custom inválido")
+            raise ConfigError(msg("error.custom_item", path=str(path)))
         aid = entry.get("id")
         if not isinstance(aid, str) or not aid.strip() or aid in seen:
             continue
@@ -431,9 +442,9 @@ def load_assistants(config_dir: Path) -> list[Assistant]:
         ask = entry.get("ask", "")
         auto = entry.get("auto", "")
         if not all(isinstance(v, str) for v in (name, short, desc, width, model, ask, auto)):
-            raise ConfigError(f"{path}: campos de texto inválidos em {aid}")
+            raise ConfigError(msg("error.custom_text", path=str(path), id=aid))
         if not isinstance(menu, bool):
-            raise ConfigError(f"{path}: {aid}.menu deve ser booleano")
+            raise ConfigError(msg("error.must_be_bool", path=str(path), field=f"{aid}.menu"))
         a = Assistant(
             id=aid.strip(),
             name=name.strip(),
@@ -495,7 +506,7 @@ def save_assistants(config_dir: Path, assistants: Sequence[Assistant]) -> None:
 
 def slugify_assistant_id(name: str, existing: Collection[str]) -> str:
     norm = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii").lower()
-    base = re.sub(r"[^a-z0-9]+", "-", norm).strip("-") or "assistente"
+    base = re.sub(r"[^a-z0-9]+", "-", norm).strip("-") or "assistant"
     if base not in existing:
         return base
     i = 2

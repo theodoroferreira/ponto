@@ -13,6 +13,7 @@ INFO=$(mktemp -t ponto-smoke-info.XXXXXX)
 
 [ -d "$REPO/extension/$UUID" ] || { echo "smoke: extension/$UUID not found"; exit 1; }
 rm -rf "$DEST" && mkdir -p "$DEST" && cp -r "$REPO/extension/$UUID/." "$DEST/"
+cp -r "$REPO/src/ponto/locales" "$DEST/locales"
 [ -d "$DEST/schemas" ] && glib-compile-schemas "$DEST/schemas"
 
 export SMOKE_SECS=$SECS SMOKE_LOG=$LOG SMOKE_INFO=$INFO SMOKE_UUID=$UUID SMOKE_SCHEMAS=$DEST/schemas

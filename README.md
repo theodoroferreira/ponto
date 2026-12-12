@@ -8,7 +8,7 @@
 
 Ponto listens to your conversation, captures screen context on demand, and renders streaming responses on a floating glass panel at the top of your primary monitor. On **GNOME Shell 50 (Wayland)**, **the overlay is designed not to appear in screenshots, screen recordings, OBS, or browser screen sharing** (unless you explicitly toggle the visibility eye icon for demos).
 
-> **Note:** The user interface (dock, tooltips, and Settings app) is currently in **Brazilian Portuguese (`pt-BR`)**, while responses automatically follow the language spoken or shown on screen.
+> **Languages:** The interface (dock and Settings app) is available in **English** and **Brazilian Portuguese**. It follows your system language; change it under **General → Interface language**. Responses follow the language spoken or shown on screen, whatever the interface language. To add yours, translate one JSON file — see [Adding a language](CONTRIBUTING.md#adding-a-language).
 >
 > **Looking for Windows, macOS, or Hyprland/KDE support?**
 > The core Python engine (audio, transcription, multi-provider LLMs, voice scrolling, and local eye tracking) communicates over a simple JSON socket protocol. **Platform ports are very welcome** — see [Platform Support](#platform-support--porting) and [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -63,7 +63,7 @@ cd ponto
 
 1. Log out and log back in once so GNOME Shell loads the new extension.
 2. Open **Ponto** from your application menu (or run `gnome-extensions enable ponto@local`).
-3. Add your API key under **Modelos e chaves** (Gemini is required for live listening; Claude, ChatGPT, and DeepSeek work for answers).
+3. Add your API key under **Models & keys** (Gemini is required for live listening; Claude, ChatGPT, and DeepSeek work for answers).
 4. Use the **Ponto** switch in the bottom-left sidebar card to turn the panel and engine on or off anytime.
 
 To uninstall (keeps `~/.config/ponto`): `./uninstall.sh`.

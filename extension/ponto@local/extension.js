@@ -7,8 +7,10 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {EngineClient} from './lib/client.js';
 import {CalibrationView} from './lib/calibration.js';
 import {GazeController} from './lib/gazecontrol.js';
+import {current, resolve, setCatalogs, t, use, wire} from './lib/i18n.js';
 import {InvisibleLayer} from './lib/invisible.js';
 import {registerKeys, unregisterKeys} from './lib/keys.js';
+import {loadCatalogs} from './lib/locales.js';
 import {PanelView} from './lib/panel.js';
 import {capturePrimaryMonitor} from './lib/screenshot.js';
 import {migrateOpacity} from './lib/theme.js';
@@ -17,6 +19,9 @@ export default class PontoExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._migrateLegacyOpacity();
+        this._catalogs = loadCatalogs(GLib.build_filenamev([this.path, 'locales']));
+        setCatalogs(this._catalogs);
+        use(this._language());
         this._state = {listening: false, mic: true, busy: false, error: null, assistant: 'mixed'};
         this._userAssistant = null;
 
@@ -59,6 +64,12 @@ export default class PontoExtension extends Extension {
             () => this._gaze?.onMonitorsChanged());
         this._pauseHiddenId = this._settings.connect('changed::gaze-pause-hidden',
             () => this._gaze?.onPanelVisible(this._panel.userVisible));
+        this._languageId = this._settings.connect('changed::language', () => {
+            const before = current();
+            use(this._language());
+            if (current() !== before)
+                this._panel?.retranslate();
+        });
 
         const socketPath = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'ponto.sock']);
         this._client = new EngineClient(socketPath,
@@ -101,6 +112,12 @@ export default class PontoExtension extends Extension {
         });
     }
 
+    // The language chosen in the settings app or, by default, the system's.
+    _language() {
+        return resolve(this._settings.get_string('language'), GLib.get_language_names(),
+            Object.keys(this._catalogs));
+    }
+
     _migrateLegacyOpacity() {
         const legacy = this._settings.get_user_value('opacity');
         if (legacy === null)
@@ -120,10 +137,10 @@ export default class PontoExtension extends Extension {
                 app.launch([], null);
                 return;
             }
-            this._panel?.flash('app de configurações não instalado: rode ./install.sh', 4000, 'amber');
+            this._panel?.flash(t('toast.no_settings_app'), 4000, 'amber');
         } catch (e) {
             console.warn(`ponto: failed to open settings: ${e.message}`);
-            this._panel?.flash('não foi possível abrir as configurações', 4000, 'red');
+            this._panel?.flash(t('toast.settings_failed'), 4000, 'red');
         }
     }
 
@@ -144,7 +161,7 @@ export default class PontoExtension extends Extension {
         const on = !this._layer.capturable;
         this._layer.setCapturable(on);
         this._panel.setCapturable(on);
-        this._panel.flash(on ? 'visível em prints e gravações' : 'invisível em prints e gravações',
+        this._panel.flash(t(on ? 'toast.capture_on' : 'toast.capture_off'),
             3000, on ? 'red' : 'gray');
     }
 
@@ -184,12 +201,12 @@ export default class PontoExtension extends Extension {
                 listening: Boolean(msg.listening),
                 mic: msg.mic !== false,
                 busy: Boolean(msg.busy),
-                error: msg.error ?? null,
+                error: wire(msg, 'error'),
                 assistant: msg.assistant ?? this._state.assistant ?? 'mixed',
                 assistants: Array.isArray(msg.assistants) ? msg.assistants : this._state.assistants,
             };
             panel.setState(this._state);
-            this._gaze?.onState(msg.gaze ?? 'off', msg.gaze_detail ?? null);
+            this._gaze?.onState(msg.gaze ?? 'off', wire(msg, 'gaze_detail'));
             break;
         case 'ui':
             if (msg.action === 'gaze-toggle')
@@ -229,6 +246,10 @@ export default class PontoExtension extends Extension {
             this._settings?.disconnect(this._pauseHiddenId);
             this._pauseHiddenId = 0;
         }
+        if (this._languageId) {
+            this._settings?.disconnect(this._languageId);
+            this._languageId = 0;
+        }
         this._gaze?.destroy();
         this._gaze = null;
         this._panel?.stopFollowing();
@@ -239,5 +260,7 @@ export default class PontoExtension extends Extension {
         this._layer?.disable();
         this._layer = null;
         this._settings = null;
+        setCatalogs({});
+        this._catalogs = null;
     }
 }

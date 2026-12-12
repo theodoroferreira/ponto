@@ -1,4 +1,4 @@
-"""Page 5: Seguir o olhar (status chips, camera picker, calibration, movement, behavior)."""
+"""Page 5: Eye tracking (status chips, camera picker, calibration, movement, behavior)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from ...config import ConfigError
+from ...i18n import decimal, from_wire, localize, message_of, t
 from ...store import set_config_value
 from ..devices import list_cameras, read_calibration_meta
 from ..widgets import (
@@ -27,19 +28,6 @@ from ..widgets import (
     make_switch,
 )
 
-HOW_TO_CAMERA_BODY = """\
-Para o Ponto e a chamada (Meet, Zoom, etc.) usarem a mesma câmera ao mesmo tempo:
-
-1. Conecte o DroidCam antes de abrir o navegador.
-2. Ative a leitura da câmera pelo PipeWire no navegador:
-   • Firefox: abra about:config → media.webrtc.camera.allow-pipewire = true e reinicie o Firefox.
-   • Chrome: abra chrome://flags/#enable-webrtc-pipewire-camera → Enabled e reinicie.
-3. Feche o OBS se estiver aberto (ele não lê o formato do DroidCam).
-
-Se aparecer "câmera sem formatos", rode fora da chamada:
-systemctl --user restart wireplumber"""
-
-
 def _rounded_rect(cr, x: float, y: float, w: float, h: float, r: float) -> None:
     cr.new_sub_path()
     cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
@@ -52,7 +40,7 @@ def _rounded_rect(cr, x: float, y: float, w: float, h: float, r: float) -> None:
 def _fmt_sec(val: float, prefix: str = "") -> str:
     if abs(val - round(val)) < 0.05:
         return f"{prefix}{int(round(val))} s"
-    return f"{prefix}{val:.1f}".replace(".", ",") + " s"
+    return f"{prefix}{decimal(val)} s"
 
 
 class GazePage(Gtk.Box):
@@ -66,9 +54,8 @@ class GazePage(Gtk.Box):
 
         self.append(
             make_page_header(
-                "Seguir o olhar",
-                "A dock acompanha o seu olhar pela tela usando a câmera da chamada. "
-                "O texto fica onde você já está olhando, e os olhos não precisam voltar a um ponto fixo longe da câmera.",
+                t("nav.gaze"),
+                t("gaze.intro"),
             )
         )
 
@@ -101,11 +88,10 @@ class GazePage(Gtk.Box):
         htop.set_valign(Gtk.Align.CENTER)
         htext = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         htext.set_hexpand(True)
-        htitle = Gtk.Label(label="Seguir o olhar", xalign=0.0)
+        htitle = Gtk.Label(label=t("gaze.master"), xalign=0.0)
         htitle.add_css_class("ponto-gaze-hero-title")
         hdesc = Gtk.Label(
-            label="⌃❖G ou o alvo na dock. Arrastar a dock ou movê-la pelas setas desliga, "
-            "porque você escolheu o lugar.",
+            label=t("gaze.master_desc"),
             xalign=0.0,
             wrap=True,
         )
@@ -129,7 +115,7 @@ class GazePage(Gtk.Box):
         hero.append(hright)
         self.append(hero)
 
-        # ---- Câmera
+        # ---- Camera
         cam_group = GroupBox()
         self._camera_dd = ValueDropdown(
             [(self._ctx.cfg.camera, self._ctx.cfg.camera)],
@@ -138,43 +124,43 @@ class GazePage(Gtk.Box):
         )
         cam_group.add_row(
             make_row(
-                "Câmera",
-                "A mesma da chamada, lida pelo PipeWire",
+                t("gaze.camera"),
+                t("gaze.camera_desc"),
                 self._camera_dd,
             )
         )
         cam_group.add_row(
             make_row(
-                "Usar a câmera na chamada ao mesmo tempo",
-                "Conecte o DroidCam antes de abrir o navegador e ative a câmera via PipeWire nele",
-                make_button("Ver como", self._show_how_to),
+                t("gaze.share"),
+                t("gaze.share_desc"),
+                make_button(t("gaze.share_button"), self._show_how_to),
             )
         )
-        self.append(make_section("Câmera", cam_group))
+        self.append(make_section(t("gaze.camera"), cam_group))
 
-        # ---- Calibração
+        # ---- Calibration
         cal_group = GroupBox()
         cal_title_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         cal_title_box.set_valign(Gtk.Align.CENTER)
         self._cal_dot = make_dot("amber")
-        self._cal_title = Gtk.Label(label="Ainda não calibrado", xalign=0.0)
+        self._cal_title = Gtk.Label(label=t("gaze.not_calibrated"), xalign=0.0)
         self._cal_title.add_css_class("ponto-row-title")
         cal_title_box.append(self._cal_dot)
         cal_title_box.append(self._cal_title)
 
-        self._cal_btn = make_button("Calibrar de novo", self._on_calibrate_clicked, variant="primary")
+        self._cal_btn = make_button(t("gaze.recalibrate"), self._on_calibrate_clicked, variant="primary")
         cal_group.add_row(
             make_row(
                 "",
-                "Vale para o tamanho deste monitor. Mudou a postura ou o celular de lugar? Refaça.",
+                t("gaze.calibration_desc"),
                 self._cal_btn,
                 title_widget=cal_title_box,
             )
         )
 
         self._point_time_slider = SliderRow(
-            "Tempo em cada ponto",
-            "9 pontos: centro, cantos e meio das bordas",
+            t("gaze.point_time"),
+            t("gaze.point_time_desc"),
             1.0,
             4.0,
             0.5,
@@ -184,22 +170,22 @@ class GazePage(Gtk.Box):
         )
         cal_group.add_row(self._point_time_slider.widget)
 
-        self._clear_btn = make_button("Apagar", self._on_clear_calibration, variant="danger")
+        self._clear_btn = make_button(t("gaze.clear_button"), self._on_clear_calibration, variant="danger")
         cal_group.add_row(
             make_row(
-                "Apagar calibração",
+                t("gaze.clear"),
                 "~/.config/ponto/gaze.json",
                 self._clear_btn,
                 subtitle_mono=True,
             )
         )
-        self.append(make_section("Calibração", cal_group))
+        self.append(make_section(t("gaze.calibration"), cal_group))
 
-        # ---- Movimento
+        # ---- Movement
         move_group = GroupBox()
         self._margin_slider = SliderRow(
-            "Margem antes de mexer",
-            "Com o olhar dentro da dock e desta margem, ela fica parada",
+            t("gaze.margin"),
+            t("gaze.margin_desc"),
             0,
             200,
             10,
@@ -210,8 +196,8 @@ class GazePage(Gtk.Box):
         move_group.add_row(self._margin_slider.widget)
 
         self._dwell_slider = SliderRow(
-            "Tempo fora antes de mover",
-            "Evita que a dock siga uma olhada rápida",
+            t("gaze.dwell"),
+            t("gaze.dwell_desc"),
             0.0,
             2.0,
             0.1,
@@ -222,41 +208,41 @@ class GazePage(Gtk.Box):
         move_group.add_row(self._dwell_slider.widget)
 
         self._glide_seg = SegmentedControl(
-            [("soft", "Suave"), ("normal", "Normal"), ("jump", "Salto")],
+            [("soft", t("gaze.glide_soft")), ("normal", t("gaze.glide_normal")), ("jump", t("gaze.glide_jump"))],
             self._settings.get_string("gaze-glide"),
             lambda v: self._set_str("gaze-glide", v),
         )
         move_group.add_row(
             make_row(
-                "Deslocamento",
-                "Como a dock anda até o novo ponto",
+                t("gaze.glide"),
+                t("gaze.glide_desc"),
                 self._glide_seg,
             )
         )
-        self.append(make_section("Movimento", move_group))
+        self.append(make_section(t("gaze.movement"), move_group))
 
-        # ---- Comportamento
+        # ---- Behavior
         beh_group = GroupBox()
         for key, name, desc in (
             (
                 "gaze-autostart",
-                "Ligar junto com o motor",
-                "Desligado: começa sempre parado e você liga quando quiser",
+                t("gaze.autostart"),
+                t("gaze.autostart_desc"),
             ),
             (
                 "gaze-stop-on-move",
-                "Desligar ao mover a dock à mão",
-                "Arrastar pela alça ou usar ⌃❖⇧ + setas",
+                t("gaze.stop_on_move"),
+                t("gaze.stop_on_move_desc"),
             ),
             (
                 "gaze-pause-hidden",
-                "Pausar a câmera com o painel escondido",
-                "Quando você esconde o painel com ⌃❖B",
+                t("gaze.pause_hidden"),
+                t("gaze.pause_hidden_desc"),
             ),
             (
                 "gaze-warnings",
-                "Avisos da câmera na dock",
-                "Sem rosto, câmera não encontrada, calibre primeiro…",
+                t("gaze.warnings"),
+                t("gaze.warnings_desc"),
             ),
         ):
             sw = make_switch(
@@ -266,10 +252,9 @@ class GazePage(Gtk.Box):
             beh_group.add_row(make_row(name, desc, sw))
         self.append(
             make_section(
-                "Comportamento",
+                t("gaze.behavior"),
                 beh_group,
-                footnote="As imagens da câmera são processadas neste computador e nunca são gravadas "
-                "nem enviadas. Só os números da calibração ficam salvos.",
+                footnote=t("gaze.privacy_note"),
             )
         )
 
@@ -324,8 +309,8 @@ class GazePage(Gtk.Box):
         cr.select_font_face("Inter", 0, 1)
         cr.set_font_size(10.5)
         for tx, ty, txt in (
-            (156, 112, f"margem {margin} px"),
-            (10, h - 10, "olhar saiu da margem → a dock vai até ele"),
+            (156, 112, t("gaze.diagram_margin", px=margin)),
+            (10, h - 10, t("gaze.diagram_caption")),
         ):
             cr.set_source_rgba(0, 0, 0, 0.55)
             cr.move_to(tx, ty + 1)
@@ -353,7 +338,7 @@ class GazePage(Gtk.Box):
 
     def _refresh_status(self) -> None:
         gaze = self._state.get("gaze", "off")
-        detail = self._state.get("gaze_detail")
+        detail = from_wire(self._state, "gaze_detail")
         panel_ok = bool(self._connected and self._state.get("panel", False))
         meta = read_calibration_meta(self._ctx.gaze_path)
 
@@ -371,25 +356,25 @@ class GazePage(Gtk.Box):
             self._chips_box.remove(child)
 
         if gaze in ("tracking", "no_face", "calibrating"):
-            cam_chip = ("green", "Câmera recebendo imagem")
+            cam_chip = ("green", t("gaze.chip_camera_on"))
         elif gaze == "no_camera":
-            cam_chip = ("red", detail or "Câmera indisponível")
+            cam_chip = ("red", detail or t("gaze.chip_camera_missing"))
         else:
-            cam_chip = ("gray", "Câmera parada")
+            cam_chip = ("gray", t("gaze.chip_camera_off"))
 
         if gaze == "tracking":
-            face_chip = ("green", "Rosto detectado")
+            face_chip = ("green", t("gaze.chip_face_on"))
         elif gaze == "no_face":
-            face_chip = ("amber", "Sem rosto na câmera")
+            face_chip = ("amber", t("gaze.chip_face_missing"))
         elif gaze == "calibrating":
-            face_chip = ("amber", "Calibrando…")
+            face_chip = ("amber", t("gaze.chip_calibrating"))
         else:
-            face_chip = ("gray", "Rosto: desligado")
+            face_chip = ("gray", t("gaze.chip_face_off"))
 
         if meta is not None:
-            cal_chip = ("green", f"Calibrado · erro ~{meta.error_px} px")
+            cal_chip = ("green", t("gaze.calibrated", px=meta.error_px))
         else:
-            cal_chip = ("amber", "Sem calibração")
+            cal_chip = ("amber", t("gaze.chip_not_calibrated"))
 
         for tone, text in (cam_chip, face_chip, cal_chip):
             chip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -400,17 +385,17 @@ class GazePage(Gtk.Box):
             self._chips_box.append(chip)
 
         # Calibration section status
-        for t in ("green", "amber", "red", "gray"):
-            self._cal_dot.remove_css_class(t)
+        for tone in ("green", "amber", "red", "gray"):
+            self._cal_dot.remove_css_class(tone)
         if meta is not None:
             self._cal_dot.add_css_class("green")
-            self._cal_title.set_label(f"Calibrado · erro ~{meta.error_px} px")
-            self._cal_btn.set_label("Calibrar de novo")
+            self._cal_title.set_label(t("gaze.calibrated", px=meta.error_px))
+            self._cal_btn.set_label(t("gaze.recalibrate"))
             self._clear_btn.set_sensitive(True)
         else:
             self._cal_dot.add_css_class("amber")
-            self._cal_title.set_label("Ainda não calibrado")
-            self._cal_btn.set_label("Calibrar")
+            self._cal_title.set_label(t("gaze.not_calibrated"))
+            self._cal_btn.set_label(t("gaze.calibrate"))
             self._clear_btn.set_sensitive(False)
 
     def on_shown(self) -> None:
@@ -440,40 +425,40 @@ class GazePage(Gtk.Box):
             except OSError:
                 pass
         self._refresh_status()
-        self._ctx.flash_status("Calibração apagada")
+        self._ctx.flash_status(t("gaze.cleared"))
 
     def _on_camera_changed(self, camera: str) -> None:
         try:
             self._ctx.cfg = set_config_value(self._ctx.config_path, "camera", camera)
             self._ctx.engine.reload()
-            self._ctx.flash_status("Alterações aplicadas na hora")
+            self._ctx.flash_status(t("status.applied"))
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
 
     def _show_how_to(self) -> None:
         dialog = Adw.AlertDialog(
-            heading="Usar a câmera na chamada ao mesmo tempo",
-            body=HOW_TO_CAMERA_BODY,
+            heading=t("gaze.share"),
+            body=t("gaze.share_body"),
         )
-        dialog.add_response("ok", "Entendi")
+        dialog.add_response("ok", t("gaze.share_ok"))
         dialog.set_default_response("ok")
         dialog.present(self._ctx.window)
 
     def _set_bool(self, key: str, val: bool) -> None:
         self._settings.set_boolean(key, val)
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _set_str(self, key: str, val: str) -> None:
         self._settings.set_string(key, val)
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _set_int(self, key: str, val: int) -> None:
         self._settings.set_int(key, val)
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _set_double(self, key: str, val: float) -> None:
         self._settings.set_double(key, float(val))
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def on_theme_changed(self) -> None:
         self._diagram.queue_draw()

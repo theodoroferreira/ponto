@@ -4,12 +4,13 @@
 //
 // Calibration: 9 points, one at a time. Each point is shown, settleMs later
 // the engine is asked to collect samples for it, and its point_done shows the
-// next one. No keys: a click on the "cancelar calibração" bar cancels.
+// next one. No keys: a click on the "cancel calibration" bar cancels.
 //
 // Pure JS (no gi imports): timers, options and the calibration view are
 // injected, so it can be tested with plain gjs.
 
 import {calibrationPoints} from './gaze.js';
+import {t, tr, wire} from './i18n.js';
 
 export const SETTLE_MS = 1000;
 const DEFAULT_SAMPLES = 20;
@@ -82,7 +83,7 @@ export class GazeController {
 
     _setWanted(on) {
         if (on && !this._connected) {
-            this._panel.flash('olhar: motor desconectado', 3000, 'red');
+            this._panel.flash(t('toast.gaze_disconnected'), 3000, 'red');
             return;
         }
         this.wanted = on;
@@ -150,7 +151,7 @@ export class GazeController {
         if (this._cal || !this._createView)
             return;
         if (!this._connected) {
-            this._panel.flash('olhar: motor desconectado', 3000, 'red');
+            this._panel.flash(t('toast.gaze_disconnected'), 3000, 'red');
             return;
         }
         const size = this._panel.monitorSize();
@@ -190,7 +191,7 @@ export class GazeController {
         case 'done': {
             this._endCalibration();
             const err = Number.isFinite(msg.error_px) ? Math.round(msg.error_px) : '?';
-            this._panel.flash(`calibrado · erro ~${err} px`, 5000, 'green');
+            this._panel.flash(t('calibration.done', {px: err}), 5000, 'green');
             this.wanted = true;
             this._offRetried = false;
             this._push(true);
@@ -199,7 +200,9 @@ export class GazeController {
         }
         case 'failed':
             this._endCalibration();
-            this._panel.flash(`calibração falhou: ${msg.reason ?? 'erro'}`, 5000, 'red');
+            this._panel.flash(t('calibration.failed', {
+                reason: tr(wire(msg, 'reason')) ?? t('calibration.unknown'),
+            }), 5000, 'red');
             this.wanted = false;
             this._push(true);
             this._refresh();

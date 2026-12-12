@@ -12,22 +12,25 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
+from .. import i18n
 from ..config import Config, ConfigError, load_config
+from ..i18n import from_wire, t
 from ..store import load_assistants
 from .control import PontoStatus, query_status, restart_engine, set_ponto_enabled
 from .engine import EngineConnection
-from .gsettings import open_extension_settings
+from .gsettings import interface_language, open_extension_settings, read_language
 from .pages.models import ModelsPage
 from .theme import TOKENS, build_css, resolve_theme_name
 from .widgets import make_button, make_dot, make_svg_image, make_switch, set_svg_image
 
+# id, key of its title, icon
 SECTIONS: tuple[tuple[str, str, str], ...] = (
-    ("models", "Modelos e chaves", "key"),
-    ("assistants", "Assistentes", "sparkle"),
-    ("dock", "Dock", "dock"),
-    ("reading", "Leitura", "reading"),
-    ("gaze", "Seguir o olhar", "target"),
-    ("general", "Áudio e pauta", "sliders"),
+    ("models", "nav.models", "key"),
+    ("assistants", "nav.assistants", "sparkle"),
+    ("dock", "nav.dock", "dock"),
+    ("reading", "nav.reading", "reading"),
+    ("gaze", "nav.gaze", "target"),
+    ("general", "nav.general", "sliders"),
 )
 
 
@@ -48,7 +51,9 @@ class AppContext:
         self.config_dir = config_dir()
         self.config_path = self.config_dir / "config.toml"
         self.gaze_path = self.config_dir / "gaze.json"
+        i18n.use(interface_language())
         self.settings = open_extension_settings()
+        i18n.use(interface_language(self.settings))
         self.cfg = self._load_cfg()
         self.engine = EngineConnection(
             runtime_dir() / "ponto.sock",
@@ -60,6 +65,7 @@ class AppContext:
         self.theme_name = "dark"
         self._model_listeners = []
         self._answer_model_listeners = []
+        self._setting_ids: list[int] = []
 
     def _load_cfg(self) -> Config:
         try:
@@ -70,6 +76,17 @@ class AppContext:
 
     def flash_status(self, text: str) -> None:
         self.window.set_saved_status(text)
+
+    def watch_setting(self, key: str, cb) -> None:
+        self._setting_ids.append(self.settings.connect(f"changed::{key}", lambda *_a: cb()))
+
+    def drop_listeners(self) -> None:
+        """Forget the pages about to be replaced."""
+        self._model_listeners.clear()
+        self._answer_model_listeners.clear()
+        for sig in self._setting_ids:
+            self.settings.disconnect(sig)
+        self._setting_ids.clear()
 
     def on_models_changed(self, cb) -> None:
         self._model_listeners.append(cb)
@@ -94,7 +111,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         initial_section: str = "models",
         force_theme: str | None = None,
     ) -> None:
-        super().__init__(application=app, title="Ponto — Configurações")
+        super().__init__(application=app)
         self.set_default_size(1180, 760)
         self.set_size_request(920, 620)
         self.set_decorated(False)
@@ -102,6 +119,7 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         self._force_theme = force_theme
         self._ctx = AppContext(self)
+        self._language_pending = False
         self._interface = Gio.Settings.new("org.gnome.desktop.interface")
         self._css_provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(
@@ -125,7 +143,12 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._select_section(self._active_section, force=True)
 
         self._ctx.settings.connect("changed::theme", lambda *_a: self._apply_theme())
+        if read_language(self._ctx.settings) is not None:
+            self._ctx.settings.connect(
+                "changed::language", lambda *_a: GLib.idle_add(self._on_language_changed)
+            )
         self._interface.connect("changed::color-scheme", lambda *_a: self._apply_theme())
+        self.connect("notify::visible-dialog", lambda *_a: self.apply_pending_language())
         self.connect("notify::is-active", self._on_window_active)
         self.connect("close-request", self._on_close_request)
 
@@ -150,22 +173,56 @@ class SettingsWindow(Adw.ApplicationWindow):
         sm.set_color_scheme(
             Adw.ColorScheme.FORCE_LIGHT if name == "light" else Adw.ColorScheme.FORCE_DARK
         )
-        t = TOKENS[name]
+        tok = TOKENS[name]
         for sid, (_btn, img, icon_name) in self._nav_buttons.items():
-            color = t["text"] if sid == self._active_section else t["text2"]
+            color = tok["text"] if sid == self._active_section else tok["text2"]
             set_svg_image(img, icon_name, color)
         if hasattr(self, "_saved_icon"):
-            set_svg_image(self._saved_icon, "check", t["text2"])
-            set_svg_image(self._close_icon, "close", t["text"])
+            set_svg_image(self._saved_icon, "check", tok["text2"])
+            set_svg_image(self._close_icon, "close", tok["text"])
         if notify_pages:
             for page in self._pages.values():
                 if hasattr(page, "on_theme_changed"):
                     page.on_theme_changed()
 
+    # ---- language ----------------------------------------------------------
+
+    def _on_language_changed(self) -> bool:
+        # Rebuilding would lose an edited prompt or cut an open dialog: wait for them.
+        if self._current_has_unsaved() or self.get_visible_dialog() is not None:
+            self._language_pending = True
+        else:
+            self._apply_language()
+        return GLib.SOURCE_REMOVE
+
+    def apply_pending_language(self) -> None:
+        if self._language_pending:
+            GLib.idle_add(self._on_language_changed)
+
+    def _apply_language(self) -> None:
+        """Rebuild the contents of the window, on the same section, in the chosen language."""
+        self._language_pending = False
+        code = interface_language(self._ctx.settings)
+        if code == i18n.current():
+            return
+        i18n.use(code)
+        for page in self._pages.values():
+            if hasattr(page, "cleanup"):
+                page.cleanup()
+        self._ctx.drop_listeners()
+        self._nav_buttons.clear()
+        self._pages.clear()
+        self._build_ui()
+        self._build_pages()
+        self._select_section(self._active_section, force=True)
+        self._refresh_engine_card()
+        self._notify_engine_state()
+
     # ---- layout ------------------------------------------------------------
 
     def _build_ui(self) -> None:
-        t = TOKENS[self._ctx.theme_name]
+        self.set_title(t("window.title"))
+        tok = TOKENS[self._ctx.theme_name]
         shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         shell.add_css_class("ponto-shell")
         shell.set_hexpand(True)
@@ -206,7 +263,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         btext.set_valign(Gtk.Align.CENTER)
         bt = Gtk.Label(label="Ponto", xalign=0.0)
         bt.add_css_class("ponto-brand-title")
-        bs = Gtk.Label(label="Configurações", xalign=0.0)
+        bs = Gtk.Label(label=t("window.subtitle"), xalign=0.0)
         bs.add_css_class("ponto-brand-sub")
         btext.append(bt)
         btext.append(bs)
@@ -215,12 +272,12 @@ class SettingsWindow(Adw.ApplicationWindow):
         sidebar.append(brand_handle)
 
         # Navigation items
-        for sid, label, icon_name in SECTIONS:
+        for sid, title, icon_name in SECTIONS:
             btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             btn_box.set_valign(Gtk.Align.CENTER)
-            img = make_svg_image(icon_name, t["text2"], 17)
+            img = make_svg_image(icon_name, tok["text2"], 17)
             btn_box.append(img)
-            btn_box.append(Gtk.Label(label=label, xalign=0.0))
+            btn_box.append(Gtk.Label(label=t(title), xalign=0.0))
             btn = Gtk.Button(child=btn_box)
             btn.add_css_class("ponto-nav")
             btn.connect("clicked", lambda _b, s=sid: self._request_section(s))
@@ -240,19 +297,19 @@ class SettingsWindow(Adw.ApplicationWindow):
         erow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         erow.set_valign(Gtk.Align.CENTER)
         self._engine_dot = make_dot("gray", halo=True)
-        self._engine_title = Gtk.Label(label="Verificando…", xalign=0.0)
+        self._engine_title = Gtk.Label(label=t("engine.checking"), xalign=0.0)
         self._engine_title.add_css_class("ponto-engine-title")
         self._engine_title.set_hexpand(True)
         self._engine_title.set_ellipsize(Pango.EllipsizeMode.END)
         self._ponto_switch = make_switch(False, self._on_ponto_toggled, sensitive=False)
-        self._ponto_switch.set_tooltip_text("Ligar ou desligar o painel e o motor do Ponto")
+        self._ponto_switch.set_tooltip_text(t("engine.switch_tip"))
         erow.append(self._engine_dot)
         erow.append(self._engine_title)
         erow.append(self._ponto_switch)
         ecard.append(erow)
 
         self._engine_desc = Gtk.Label(
-            label="Fechar esta janela não encerra o Ponto. A dock continua na tela.",
+            label=t("engine.on_desc"),
             xalign=0.0,
             wrap=True,
             wrap_mode=Pango.WrapMode.WORD_CHAR,
@@ -262,7 +319,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._engine_desc.add_css_class("ponto-engine-desc")
         ecard.append(self._engine_desc)
 
-        self._restart_btn = make_button("Reiniciar motor", self._confirm_restart_engine, small=True)
+        self._restart_btn = make_button(t("engine.restart"), self._confirm_restart_engine, small=True)
         self._restart_btn.set_halign(Gtk.Align.START)
         ecard.append(self._restart_btn)
         sidebar.append(ecard)
@@ -288,18 +345,18 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         saved_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         saved_box.set_valign(Gtk.Align.CENTER)
-        self._saved_icon = make_svg_image("check", t["text2"], 13)
-        self._saved_label = Gtk.Label(label="Alterações aplicadas na hora")
+        self._saved_icon = make_svg_image("check", tok["text2"], 13)
+        self._saved_label = Gtk.Label(label=t("status.applied"))
         self._saved_label.add_css_class("ponto-saved-label")
         saved_box.append(self._saved_icon)
         saved_box.append(self._saved_label)
         topbar.append(saved_box)
 
-        self._close_icon = make_svg_image("close", t["text"], 12)
+        self._close_icon = make_svg_image("close", tok["text"], 12)
         close_btn = Gtk.Button(child=self._close_icon)
         close_btn.add_css_class("ponto-close")
         close_btn.set_valign(Gtk.Align.CENTER)
-        close_btn.set_tooltip_text("Fechar configurações (o Ponto continua rodando)")
+        close_btn.set_tooltip_text(t("window.close_tip"))
         close_btn.connect("clicked", lambda _b: self.close())
         topbar.append(close_btn)
 
@@ -333,13 +390,18 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         self.set_content(shell)
 
+    @property
+    def models_page(self) -> ModelsPage:
+        """The one on screen: changing the language replaces it."""
+        return self._models_page
+
     def _build_pages(self) -> None:
         self._models_page = ModelsPage(self._ctx)
         self._add_page("models", self._models_page)
 
         # Remaining 5 pages are populated in Stage 6; placeholders until then.
         for sid, title, _icon in SECTIONS[1:]:
-            page = self._create_optional_page(sid, title)
+            page = self._create_optional_page(sid, t(title))
             self._add_page(sid, page)
 
     def _create_optional_page(self, sid: str, title: str) -> Gtk.Widget:
@@ -409,27 +471,29 @@ class SettingsWindow(Adw.ApplicationWindow):
         if prev is not None and hasattr(prev, "discard_unsaved"):
             prev.discard_unsaved()
         self._active_section = sid
+        if self._language_pending:
+            self.apply_pending_language()
         self._stack.set_visible_child_name(sid)
         self._scroll.get_vadjustment().set_value(0)
-        t = TOKENS[self._ctx.theme_name]
+        tok = TOKENS[self._ctx.theme_name]
         for s, (btn, img, icon_name) in self._nav_buttons.items():
             if s == sid:
                 btn.add_css_class("active")
-                set_svg_image(img, icon_name, t["text"])
+                set_svg_image(img, icon_name, tok["text"])
             else:
                 btn.remove_css_class("active")
-                set_svg_image(img, icon_name, t["text2"])
+                set_svg_image(img, icon_name, tok["text2"])
         page = self._pages.get(sid)
         if page is not None and hasattr(page, "on_shown"):
             page.on_shown()
 
     def _confirm_discard_prompt(self, on_proceed) -> None:
         dialog = Adw.AlertDialog(
-            heading="Descartar alterações no prompt?",
-            body="O prompt editado ainda não foi salvo. Se sair agora, as mudanças serão perdidas.",
+            heading=t("window.discard_heading"),
+            body=t("window.discard_body"),
         )
-        dialog.add_response("stay", "Continuar editando")
-        dialog.add_response("discard", "Descartar")
+        dialog.add_response("stay", t("window.discard_stay"))
+        dialog.add_response("discard", t("window.discard_confirm"))
         dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("stay")
 
@@ -488,7 +552,7 @@ class SettingsWindow(Adw.ApplicationWindow):
             return
         self._toggling_ponto = True
         self._ponto_switch.set_sensitive(False)
-        self.set_saved_status("Ligando Ponto…" if active else "Desligando Ponto…")
+        self.set_saved_status(t("engine.turning_on") if active else t("engine.turning_off"))
 
         def worker() -> None:
             _ok, msg = set_ponto_enabled(active)
@@ -509,18 +573,19 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._refresh_engine_card()
         if not self._toggling_ponto:
             self._refresh_ponto_status()
-        for page in self._pages.values():
-            if hasattr(page, "on_engine_state"):
-                page.on_engine_state(self._engine_state, connected)
+        self._notify_engine_state()
         return GLib.SOURCE_REMOVE
 
     def on_engine_state(self, state: dict) -> bool:
         self._engine_state = state
         self._refresh_engine_card()
+        self._notify_engine_state()
+        return GLib.SOURCE_REMOVE
+
+    def _notify_engine_state(self) -> None:
         for page in self._pages.values():
             if hasattr(page, "on_engine_state"):
-                page.on_engine_state(state, self._engine_connected)
-        return GLib.SOURCE_REMOVE
+                page.on_engine_state(self._engine_state, self._engine_connected)
 
     def on_calibration_event(self, msg: dict) -> bool:
         for page in self._pages.values():
@@ -534,19 +599,19 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         status = self._ponto_status
         can_toggle = not self._toggling_ponto
-        err = self._engine_state.get("error")
+        err = from_wire(self._engine_state, "error")
 
         if status is not None and status.needs_relogin:
             self._set_switch_state(status.ext_enabled, sensitive=can_toggle)
             self._engine_dot.add_css_class("amber")
-            self._engine_title.set_label("Precisa relogar")
+            self._engine_title.set_label(t("engine.relogin"))
             if status.ext_enabled:
                 self._engine_desc.set_label(
-                    "Extensão preparada. Faça logout e login uma vez para a dock aparecer."
+                    t("engine.relogin_on_desc")
                 )
             else:
                 self._engine_desc.set_label(
-                    "Extensão instalada. Ligue acima e faça logout/login uma vez para ativar."
+                    t("engine.relogin_off_desc")
                 )
             self._restart_btn.set_visible(self._engine_connected)
             return
@@ -554,9 +619,9 @@ class SettingsWindow(Adw.ApplicationWindow):
         if status is not None and not status.ext_installed and not status.ext_known:
             self._set_switch_state(False, sensitive=False)
             self._engine_dot.add_css_class("gray")
-            self._engine_title.set_label("Sem extensão")
+            self._engine_title.set_label(t("engine.no_extension"))
             self._engine_desc.set_label(
-                "Extensão ponto@local não encontrada. Instale o .deb ou rode ./install.sh."
+                t("engine.no_extension_desc")
             )
             self._restart_btn.set_visible(self._engine_connected)
             return
@@ -564,12 +629,12 @@ class SettingsWindow(Adw.ApplicationWindow):
         if status is not None and status.ext_error:
             self._set_switch_state(status.ext_enabled, sensitive=can_toggle)
             self._engine_dot.add_css_class("red")
-            self._engine_title.set_label("Erro na extensão")
+            self._engine_title.set_label(t("engine.extension_error"))
             if status.ext_state == "OUT_OF_DATE":
-                self._engine_desc.set_label("A extensão exige GNOME Shell 50 (Wayland).")
+                self._engine_desc.set_label(t("engine.extension_outdated_desc"))
             else:
                 self._engine_desc.set_label(
-                    "A extensão falhou no GNOME Shell. Tente desligar e ligar novamente."
+                    t("engine.extension_error_desc")
                 )
             self._restart_btn.set_visible(True)
             return
@@ -577,14 +642,14 @@ class SettingsWindow(Adw.ApplicationWindow):
         if status is not None and not status.ext_enabled:
             self._set_switch_state(False, sensitive=can_toggle)
             self._engine_dot.add_css_class("gray")
-            self._engine_title.set_label("Ponto desligado")
+            self._engine_title.set_label(t("engine.off"))
             if self._engine_connected:
                 self._engine_desc.set_label(
-                    "Painel desligado (motor ainda ativo). Ligue para mostrar a dock."
+                    t("engine.panel_off_desc")
                 )
             else:
                 self._engine_desc.set_label(
-                    "Painel e motor desligados. Ative a chave para usar o Ponto."
+                    t("engine.off_desc")
                 )
             self._restart_btn.set_visible(False)
             return
@@ -597,41 +662,41 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         if status is not None and status.user_extensions_disabled:
             self._engine_dot.add_css_class("amber")
-            self._engine_title.set_label("Extensões pausadas")
+            self._engine_title.set_label(t("engine.extensions_paused"))
             self._engine_desc.set_label(
-                "Ative as extensões de usuário no GNOME para mostrar a dock."
+                t("engine.extensions_paused_desc")
             )
         elif not self._engine_connected:
             self._engine_dot.add_css_class("red")
-            self._engine_title.set_label("Motor parado")
+            self._engine_title.set_label(t("engine.stopped"))
             self._engine_desc.set_label(
-                "Não foi possível conectar ao motor. Use o botão abaixo para reiniciar."
+                t("engine.stopped_desc")
             )
         elif err:
             self._engine_dot.add_css_class("red")
-            self._engine_title.set_label("Motor com erro")
-            self._engine_desc.set_label(str(err))
+            self._engine_title.set_label(t("engine.error"))
+            self._engine_desc.set_label(err)
         else:
             self._engine_dot.add_css_class("green")
-            self._engine_title.set_label("Ponto ligado")
+            self._engine_title.set_label(t("engine.on"))
             self._engine_desc.set_label(
-                "Fechar esta janela não encerra o Ponto. A dock continua na tela."
+                t("engine.on_desc")
             )
 
     def _confirm_restart_engine(self) -> None:
         dialog = Adw.AlertDialog(
-            heading="Reiniciar o motor do Ponto?",
-            body="Reiniciar o motor apaga o contexto e as respostas da conversa atual.",
+            heading=t("engine.restart_heading"),
+            body=t("engine.restart_body"),
         )
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("restart", "Reiniciar")
+        dialog.add_response("cancel", t("action.cancel"))
+        dialog.add_response("restart", t("engine.restart_confirm"))
         dialog.set_response_appearance("restart", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
 
         def on_resp(_d, resp: str) -> None:
             if resp != "restart":
                 return
-            self.set_saved_status("Reiniciando motor…")
+            self.set_saved_status(t("engine.restarting"))
 
             def worker() -> None:
                 _ok, msg = restart_engine()

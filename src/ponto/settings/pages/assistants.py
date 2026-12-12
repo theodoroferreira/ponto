@@ -1,4 +1,4 @@
-"""Page 2: Assistentes (create, duplicate, delete, restore, edit metadata & prompts)."""
+"""Page 2: Assistants (create, duplicate, delete, restore, edit metadata & prompts)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from ...config import ConfigError
+from ...i18n import localize, message_of, t
 from ...store import (
     Assistant,
     builtin_assistant,
@@ -48,9 +49,8 @@ class AssistantsPage(Gtk.Box):
 
         self.append(
             make_page_header(
-                "Assistentes",
-                "Os assistentes aparecem no menu ✦ da dock. Edite o prompt dos que já vêm com o Ponto "
-                "ou crie outros para tarefas específicas.",
+                t("nav.assistants"),
+                t("assistants.intro"),
             )
         )
 
@@ -72,17 +72,17 @@ class AssistantsPage(Gtk.Box):
         self._name_entry.add_css_class("ponto-entry")
         self._name_entry.set_size_request(260, -1)
         self._name_entry.connect("changed", self._on_name_changed)
-        meta_group.add_row(make_row("Nome", "", self._name_entry))
+        meta_group.add_row(make_row(t("assistants.name"), "", self._name_entry))
 
         self._width_seg = SegmentedControl(
-            [("narrow", "Estreito"), ("wide", "Largo"), ("answer", "Segue a resposta")],
+            [("narrow", t("width.narrow")), ("wide", t("width.wide")), ("answer", t("assistants.width_answer"))],
             "narrow",
             self._on_width_changed,
         )
         meta_group.add_row(
             make_row(
-                "Largura do card",
-                "Estreito para ler em voz alta; largo para notas",
+                t("assistants.width"),
+                t("assistants.width_desc"),
                 self._width_seg,
             )
         )
@@ -90,8 +90,8 @@ class AssistantsPage(Gtk.Box):
         self._model_dd = ValueDropdown(self._model_options(), "", self._on_model_changed)
         meta_group.add_row(
             make_row(
-                "Modelo",
-                "Use o padrão ou um modelo só para este assistente",
+                t("assistants.model"),
+                t("assistants.model_desc"),
                 self._model_dd,
             )
         )
@@ -99,23 +99,23 @@ class AssistantsPage(Gtk.Box):
         self._menu_switch = make_switch(True, self._on_menu_toggled)
         meta_group.add_row(
             make_row(
-                "Mostrar no menu ✦",
-                "Escondido, ele continua salvo aqui",
+                t("assistants.in_menu"),
+                t("assistants.in_menu_desc"),
                 self._menu_switch,
             )
         )
         editor.append(meta_group)
 
-        # Prompt editor group (saves on "Salvar prompt")
+        # Prompt editor group (saves on the "Save prompt" button)
         prompt_group = GroupBox()
         phead = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         phead.add_css_class("ponto-prompt-header")
         phead.set_valign(Gtk.Align.CENTER)
-        plbl = Gtk.Label(label="Prompt", xalign=0.0)
+        plbl = Gtk.Label(label=t("assistants.prompt"), xalign=0.0)
         plbl.add_css_class("ponto-row-title")
         plbl.set_hexpand(True)
         self._tab_seg = SegmentedControl(
-            [("ask", "Ao perguntar"), ("auto", "Respostas automáticas")],
+            [("ask", t("assistants.tab_ask")), ("auto", t("assistants.tab_auto"))],
             "ask",
             self._on_tab_changed,
             compact=True,
@@ -145,7 +145,7 @@ class AssistantsPage(Gtk.Box):
         pfoot.add_css_class("ponto-prompt-footer")
         pfoot.set_valign(Gtk.Align.CENTER)
         pf_lbl = Gtk.Label(
-            label="O Ponto acrescenta sozinho as regras de formato e a sua pauta no fim do prompt.",
+            label=t("assistants.prompt_note"),
             xalign=0.0,
             wrap=True,
         )
@@ -159,12 +159,12 @@ class AssistantsPage(Gtk.Box):
 
         # Action bar
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self._restore_btn = make_button("Restaurar original", self._restore_current, variant="outline")
-        self._delete_btn = make_button("Excluir assistente", self._confirm_delete_current, variant="danger")
-        self._dup_btn = make_button("Duplicar", self._duplicate_current, variant="outline")
+        self._restore_btn = make_button(t("assistants.restore"), self._restore_current, variant="outline")
+        self._delete_btn = make_button(t("assistants.delete"), self._confirm_delete_current, variant="danger")
+        self._dup_btn = make_button(t("assistants.duplicate"), self._duplicate_current, variant="outline")
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
-        self._save_btn = make_button("Salvar prompt", self._save_prompt, variant="primary")
+        self._save_btn = make_button(t("assistants.save_prompt"), self._save_prompt, variant="primary")
 
         actions.append(self._restore_btn)
         actions.append(self._delete_btn)
@@ -185,7 +185,7 @@ class AssistantsPage(Gtk.Box):
         return TOKENS[self._ctx.theme_name]
 
     def _model_options(self) -> list[tuple[str, str]]:
-        opts = [("", f"Padrão ({self._ctx.cfg.answer_model})")]
+        opts = [("", t("assistants.model_default", model=self._ctx.cfg.answer_model))]
         for m in self._available_models:
             opts.append((m, m))
         return opts
@@ -202,7 +202,7 @@ class AssistantsPage(Gtk.Box):
         try:
             self._assistants = load_assistants(self._ctx.config_dir)
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
             self._assistants = []
         if not any(a.id == self._selected_id for a in self._assistants) and self._assistants:
             self._selected_id = self._assistants[0].id
@@ -218,15 +218,15 @@ class AssistantsPage(Gtk.Box):
     def _rebuild_list(self) -> None:
         while (child := self._list_box.get_first_child()) is not None:
             self._list_box.remove(child)
-        t = self._tok()
+        tok = self._tok()
         for a in self._assistants:
             inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             inner.set_valign(Gtk.Align.CENTER)
-            inner.append(make_svg_image("sparkle", t["accent"], 15))
+            inner.append(make_svg_image("sparkle", tok["accent"], 15))
             name_lbl = make_ellipsized_label(a.name, "ponto-row-title")
             name_lbl.set_hexpand(True)
             inner.append(name_lbl)
-            inner.append(make_badge("Padrão" if a.builtin else "Seu", "muted"))
+            inner.append(make_badge(t("assistants.badge_builtin") if a.builtin else t("assistants.badge_custom"), "muted"))
 
             btn = Gtk.Button(child=inner)
             btn.add_css_class("ponto-asst-item")
@@ -237,8 +237,8 @@ class AssistantsPage(Gtk.Box):
 
         add_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         add_box.set_valign(Gtk.Align.CENTER)
-        add_box.append(make_svg_image("plus", t["accent"], 15))
-        add_box.append(Gtk.Label(label="Novo assistente", xalign=0.0))
+        add_box.append(make_svg_image("plus", tok["accent"], 15))
+        add_box.append(Gtk.Label(label=t("assistants.new"), xalign=0.0))
         add_btn = Gtk.Button(child=add_box)
         add_btn.add_css_class("ponto-add-dashed")
         add_btn.set_margin_top(4)
@@ -288,14 +288,15 @@ class AssistantsPage(Gtk.Box):
         self._selected_id = aid
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
-    def _persist(self, status: str = "Alterações aplicadas na hora") -> None:
+    def _persist(self, status: str | None = None) -> None:
         try:
             save_assistants(self._ctx.config_dir, self._assistants)
             self._ctx.engine.reload()
-            self._ctx.flash_status(status)
+            self._ctx.flash_status(status or t("status.applied"))
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
 
     # ---- immediate metadata handlers --------------------------------------
 
@@ -381,6 +382,8 @@ class AssistantsPage(Gtk.Box):
             self._draft_auto = text
         self._prompt_dirty = self._draft_ask != cur.ask or self._draft_auto != cur.auto
         self._update_save_btn()
+        if not self._prompt_dirty:
+            self._ctx.window.apply_pending_language()
 
     def _save_prompt(self) -> None:
         cur = self._current()
@@ -394,7 +397,8 @@ class AssistantsPage(Gtk.Box):
         cur.auto = self._draft_auto
         self._prompt_dirty = False
         self._update_save_btn()
-        self._persist("Prompt salvo")
+        self._persist(t("assistants.prompt_saved"))
+        self._ctx.window.apply_pending_language()
 
     # ---- create / duplicate / delete / restore ----------------------------
 
@@ -406,37 +410,38 @@ class AssistantsPage(Gtk.Box):
 
     def _create_assistant(self) -> None:
         existing = {a.id for a in self._assistants}
-        base_name = "Novo assistente"
+        base_name = t("assistants.new")
         aid = slugify_assistant_id(base_name, existing)
         new_a = Assistant(
             id=aid,
             name=base_name,
-            short="Novo",
-            desc="Assistente personalizado.",
+            short=t("assistants.new_short"),
+            desc=t("assistants.new_desc"),
             width="narrow",
             model="",
             menu=True,
-            ask="Responda de forma direta e natural em primeira pessoa ({default_language}).",
-            auto="Olhe a última fala. Se não houver pergunta, responda exatamente: SKIP",
+            ask=t("assistants.new_ask"),
+            auto=t("assistants.new_auto"),
             builtin=False,
         )
         self._assistants.append(new_a)
         self._selected_id = aid
-        self._persist("Assistente criado")
+        self._persist(t("assistants.created"))
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
     def _duplicate_current(self) -> None:
         cur = self._current()
         if cur is None:
             return
-        name = f"{cur.name} (cópia)"
+        name = t("assistants.copy_name", name=cur.name)
         aid = slugify_assistant_id(name, {a.id for a in self._assistants})
         dup = Assistant(
             id=aid,
             name=name,
             short=name.split()[0][:12],
-            desc=cur.desc,
+            desc=localize(cur.desc),
             width=cur.width,
             model=cur.model,
             menu=cur.menu,
@@ -447,9 +452,10 @@ class AssistantsPage(Gtk.Box):
         self._assistants.append(dup)
         self._selected_id = aid
         self._prompt_dirty = False
-        self._persist("Assistente duplicado")
+        self._persist(t("assistants.duplicated"))
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
     def _restore_current(self) -> None:
         cur = self._current()
@@ -461,20 +467,21 @@ class AssistantsPage(Gtk.Box):
         idx = self._assistants.index(cur)
         self._assistants[idx] = orig
         self._prompt_dirty = False
-        self._persist("Original restaurado")
+        self._persist(t("assistants.restored"))
         self._rebuild_list()
         self._load_current_into_editor()
+        self._ctx.window.apply_pending_language()
 
     def _confirm_delete_current(self) -> None:
         cur = self._current()
         if cur is None or cur.builtin:
             return
         dialog = Adw.AlertDialog(
-            heading=f"Excluir “{cur.name}”?",
-            body="O prompt e os ajustes deste assistente serão removidos.",
+            heading=t("assistants.delete_heading", name=cur.name),
+            body=t("assistants.delete_body"),
         )
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("delete", "Excluir")
+        dialog.add_response("cancel", t("action.cancel"))
+        dialog.add_response("delete", t("action.delete"))
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
 
@@ -484,12 +491,18 @@ class AssistantsPage(Gtk.Box):
             self._assistants = [a for a in self._assistants if a.id != cur.id]
             self._selected_id = self._assistants[0].id if self._assistants else ""
             self._prompt_dirty = False
-            self._persist("Assistente excluído")
+            self._persist(t("assistants.deleted"))
             self._rebuild_list()
             self._load_current_into_editor()
+            self._ctx.window.apply_pending_language()
 
         dialog.connect("response", on_resp)
         dialog.present(self._ctx.window)
+
+    def cleanup(self) -> None:
+        if self._name_timer_id:
+            GLib.source_remove(self._name_timer_id)
+            self._name_timer_id = 0
 
     def on_theme_changed(self) -> None:
         self._rebuild_list()

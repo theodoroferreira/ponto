@@ -66,7 +66,7 @@ All messages are single-line UTF-8 JSON objects terminated by `\n`.
 - `{"type": "ui", "action": "gaze-toggle" | "calibrate"}`
 
 ### Engine → Client
-- `{"type": "state", "listening": bool, "mic": bool, "busy": bool, "error": str | null, "assistant": str, "assistants": [...], "panel": bool, "gaze": str, "gaze_detail": str | null}`
+- `{"type": "state", "listening": bool, "mic": bool, "busy": bool, "error": str | null, "error_code": str | null, "error_params": object | null, "assistant": str, "assistants": [...], "panel": bool, "gaze": str, "gaze_detail": str | null, "gaze_detail_code": str | null, "gaze_detail_params": object | null}`
 - `{"type": "answer_start", "id": int, "kind": "ask" | "auto"}`
 - `{"type": "answer_delta", "id": int, "text": str}`
 - `{"type": "answer_end", "id": int}`
@@ -75,7 +75,17 @@ All messages are single-line UTF-8 JSON objects terminated by `\n`.
 - `{"type": "calibration", ...}`
 - `{"type": "ui", "action": "gaze-toggle" | "calibrate"}`
 
-## 5. Privacy & Security Invariants
+### Texts in messages
+
+The engine doesn't know the interface language. `error` and `gaze_detail` (and `reason`, in a failed `calibration`) carry readable English text. When the text is in the catalogs, `<field>_code` holds its key and `<field>_params` its variables, so the client can show it translated; otherwise both are `null`. Each item in `assistants` has a `desc_code` for the same purpose, `null` once the user edits the description. A client that ignores these fields still works, in English.
+
+## 5. Interface Languages
+
+Each language is one flat JSON file in `src/ponto/locales`; `en.json` is the reference. The Settings app reads them through `src/ponto/i18n.py`, and the extension through `lib/i18n.js` and `lib/locales.js`, from a `locales` folder that the installers copy into the extension directory.
+
+The `language` GSettings key picks the language (`auto` follows the system) and both apps switch without restarting. A language is matched by exact code, then by base language, then by another region of the same language, then English. A text missing from a language also falls back to English.
+
+## 6. Privacy & Security Invariants
 
 - **No telemetry**: Ponto only connects to the LLM/transcription API endpoints you configure with your own API keys.
 - **No disk persistence of conversations**: Audio buffers, transcripts, answers, screenshots, and camera frames stay strictly in memory (temporary screenshot PNGs are unlinked immediately upon read).

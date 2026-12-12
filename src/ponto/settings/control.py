@@ -13,6 +13,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..i18n import t
+
 EXTENSION_UUID = "ponto@local"
 SERVICE_NAME = "ponto.service"
 
@@ -231,25 +233,25 @@ def set_ponto_enabled(
     if enabled:
         if not status.ext_installed and not status.ext_known:
             _start_service(run)
-            return False, "Extensão ponto@local não instalada"
+            return False, t("control.not_installed")
 
         svc_ok = _start_service(run)
 
         if status.ext_known:
             ext_res = run(["gnome-extensions", "enable", EXTENSION_UUID])
             if ext_res.returncode != 0:
-                return False, "Não foi possível ativar a extensão no GNOME"
+                return False, t("control.enable_failed")
             if status.user_extensions_disabled:
-                return True, "Ligado — ative extensões de usuário no GNOME"
+                return True, t("control.on_extensions_off")
             if not svc_ok:
-                return False, "Painel ligado, mas o motor não iniciou"
-            return True, "Ponto ligado"
+                return False, t("control.on_engine_failed")
+            return True, t("engine.on")
 
         # Installed on disk, waiting for the user's GNOME Shell session to reload.
         queued = set_shell_enabled_extension(True, run=run)
         if not queued:
-            return False, "Não foi possível agendar a ativação da extensão"
-        return True, "Ativação agendada — faça logout e login uma vez"
+            return False, t("control.queue_failed")
+        return True, t("control.queued")
 
     # Turning off
     ext_ok = True
@@ -260,14 +262,14 @@ def set_ponto_enabled(
 
     svc_ok = _stop_service(run)
     if not ext_ok and not svc_ok:
-        return False, "Não foi possível desligar o Ponto"
+        return False, t("control.off_failed")
     if not ext_ok:
-        return False, "Motor parado, mas não foi possível desligar a extensão"
-    return True, "Ponto desligado"
+        return False, t("control.off_extension_failed")
+    return True, t("engine.off")
 
 
 def restart_engine(*, run: Runner = _default_run) -> tuple[bool, str]:
     res = run(["systemctl", "--user", "restart", SERVICE_NAME])
     if res.returncode == 0:
-        return True, "Motor reiniciado"
-    return False, "Não foi possível reiniciar o serviço"
+        return True, t("control.restarted")
+    return False, t("control.restart_failed")
