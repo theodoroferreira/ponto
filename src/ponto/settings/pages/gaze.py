@@ -64,6 +64,7 @@ class GazePage(Gtk.Box):
             make_page_header(
                 t("nav.gaze"),
                 t("gaze.intro"),
+                badge=(t("badge.beta"), "accent"),
             )
         )
 

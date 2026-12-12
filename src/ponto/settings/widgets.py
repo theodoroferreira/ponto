@@ -83,13 +83,19 @@ def set_svg_image(img: Gtk.Image, name: str, color: str) -> None:
     img.set_from_gicon(svg_gicon(name, color))
 
 
-def make_page_header(title: str, subtitle: str) -> Gtk.Box:
+def make_page_header(title: str, subtitle: str, *, badge: tuple[str, str] | None = None) -> Gtk.Box:
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     h1 = Gtk.Label(label=title, xalign=0.0, wrap=True)
     h1.add_css_class("ponto-page-title")
     p = Gtk.Label(label=subtitle, xalign=0.0, wrap=True)
     p.add_css_class("ponto-page-desc")
-    box.append(h1)
+    if badge is not None:
+        trow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        trow.append(h1)
+        trow.append(make_badge(badge[0], badge[1]))
+        box.append(trow)
+    else:
+        box.append(h1)
     box.append(p)
     return box
 

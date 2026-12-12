@@ -179,7 +179,7 @@
   "reading.pointer_desc": "Besides ⌃❖↑ / ↓, which always work",
   "reading.follow": "Voice-driven scrolling",
   "reading.follow_desc": "The text follows what you're reading aloud",
-  "reading.beta": "Beta",
+  "badge.beta": "Beta",
   "reading.line_height": "Reading line height",
   "reading.line_height_desc": "Near the top keeps your eyes closer to the camera",
   "reading.reaction": "Responsiveness",

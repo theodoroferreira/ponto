@@ -179,7 +179,7 @@
   "reading.pointer_desc": "Além de ⌃❖↑ / ↓, que sempre funcionam",
   "reading.follow": "Rolagem automática pela fala",
   "reading.follow_desc": "O texto acompanha o que você está lendo em voz alta",
-  "reading.beta": "Beta",
+  "badge.beta": "Beta",
   "reading.line_height": "Altura da linha de leitura",
   "reading.line_height_desc": "Perto do topo deixa o olho mais perto da câmera",
   "reading.reaction": "Reação",
