@@ -22,7 +22,7 @@ Ponto listens to your conversation, captures screen context on demand, and rende
 - **Voice-driven auto-scrolling**: Tracks what you read aloud and smoothly scrolls the teleprompter card to keep your reading line steady; auto-advances queued responses once you finish reading.
 - **Local eye tracking (optional)**: Follows your gaze across the screen using MediaPipe locally on CPU so the teleprompter stays near where you are looking (shares your webcam via PipeWire with video calls).
 - **Customizable assistants & context**: Switch between built-in or custom system prompts on the fly and attach background notes, talking points, or a briefing (`resume.md`).
-- **Native GTK4 Settings app**: Configure API keys, models, custom prompts, dock layout, reading behavior, eye tracking, audio devices, and toggle Ponto on/off without touching the terminal.
+- **Native GTK4 Settings app**: Configure API keys, models, custom prompts, dock layout, reading behavior, eye tracking, audio devices, theme (light, dark, or automatic), and interface language, and toggle Ponto on/off without touching the terminal.
 
 ---
 
@@ -30,7 +30,7 @@ Ponto listens to your conversation, captures screen context on demand, and rende
 
 | Platform | Status | Notes |
 |---|---|---|
-| **Ubuntu / GNOME Shell 50 (Wayland)** | Supported | Source installer (`./install.sh`) & local `.deb` build script |
+| **Ubuntu / GNOME Shell 50 (Wayland)** | Supported | Ready-made `.deb` ([Releases](https://github.com/theodoroferreira/ponto/releases/latest)) & source installer (`./install.sh`) |
 | **Linux — Hyprland / Omarchy / Arch** | Help wanted | Engine works as-is; needs Wayland overlay + compositor plugin |
 | **Linux — KDE Plasma / other Wayland** | Help wanted | Engine works as-is; needs compositor-specific invisible overlay |
 | **Windows** | Help wanted | `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` + WASAPI loopback |
@@ -45,15 +45,34 @@ Interested in building a port? Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 ### Prerequisites
 
 - Ubuntu with **GNOME Shell 50** on **Wayland** (other GNOME versions are not supported because the invisibility layer hooks Mutter 50 internals).
-- [`uv`](https://docs.astral.sh/uv/) (for Python dependencies).
-- System packages:
-  ```bash
-  sudo apt install pulseaudio-utils pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire \
-    python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libglib2.0-bin
-  ```
 - **Headphones** when live listening is enabled, so your microphone does not pick up the other participant's audio.
 
-### Option 1: Install from source (recommended)
+### Option 1: Install the `.deb` (recommended)
+
+For 64-bit Intel/AMD machines (`amd64`) with Python 3.14. Already installed Ponto with `./install.sh`? Run `./uninstall.sh` first, because that copy of the extension takes priority over the packaged one.
+
+1. Download `ponto_<version>_amd64.deb` and `SHA256SUMS.txt` from the [latest release](https://github.com/theodoroferreira/ponto/releases/latest).
+2. In the download folder, check the file and install it, replacing `<version>` with the one you downloaded:
+
+   ```bash
+   sha256sum -c SHA256SUMS.txt
+   sudo apt install ./ponto_<version>_amd64.deb
+   ```
+
+3. Continue with [First run](#first-run).
+
+To update, install the newer `.deb` the same way, run `systemctl --user daemon-reload && systemctl --user restart ponto.service`, then log out and back in. Your keys and settings are kept.
+
+To remove (keeps `~/.config/ponto`): `sudo apt remove ponto`.
+
+### Option 2: Install from source
+
+You also need [`uv`](https://docs.astral.sh/uv/) and these system packages:
+
+```bash
+sudo apt install pulseaudio-utils pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire \
+  python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libglib2.0-bin
+```
 
 ```bash
 git clone https://github.com/theodoroferreira/ponto.git
@@ -61,23 +80,16 @@ cd ponto
 ./install.sh
 ```
 
+Then continue with [First run](#first-run). To uninstall (keeps `~/.config/ponto`): `./uninstall.sh`.
+
+To build the `.deb` yourself instead, run `./scripts/build-deb.sh`. The package is written to `dist/`.
+
+### First run
+
 1. Log out and log back in once so GNOME Shell loads the new extension.
-2. Open **Ponto** from your application menu (or run `gnome-extensions enable ponto@local`).
+2. Open **Ponto** from your application menu.
 3. Add your API key under **Models & keys** (Gemini is required for live listening; Claude, ChatGPT, and DeepSeek work for answers).
-4. Use the **Ponto** switch in the bottom-left sidebar card to turn the panel and engine on or off anytime.
-
-To uninstall (keeps `~/.config/ponto`): `./uninstall.sh`.
-
-### Option 2: Build a local `.deb` package
-
-You can build a self-contained Debian package for Ubuntu / GNOME 50 locally:
-
-```bash
-./scripts/build-deb.sh
-sudo apt install ./dist/ponto_0.2.0_amd64.deb
-```
-
-To remove (keeps `~/.config/ponto`): `sudo apt remove ponto`.
+4. Turn on the **Ponto** switch in the bottom-left sidebar card. Use it anytime to turn the panel and engine on or off.
 
 ---
 
