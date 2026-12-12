@@ -3,6 +3,7 @@ import stat
 
 import pytest
 
+from ponto import i18n
 from ponto.answer import ASK_PROMPTS, AUTO_PROMPTS
 from ponto.config import ConfigError, load_config
 from ponto.store import (
@@ -92,7 +93,7 @@ def test_keys_import_from_env_file_once_without_modifying_env(tmp_path):
 
     loaded = load_keys(tmp_path, import_env=True, env={})
     assert len(loaded) == 1
-    assert loaded[0].name == "Principal"
+    assert loaded[0].name == "Main"
     assert loaded[0].key == "AIzaSECRETKEY12345678"
     assert loaded[0].active is True
     assert env_file.read_text(encoding="utf-8") == env_content
@@ -205,3 +206,21 @@ def test_key_of_unknown_provider_is_rejected(tmp_path):
     with pytest.raises(ConfigError) as exc:
         load_keys(tmp_path, env={})
     assert "acme" in str(exc.value) and "SECRET" not in str(exc.value)
+
+
+def test_builtin_description_has_a_code_until_the_user_changes_it(tmp_path):
+    items = builtin_assistants()
+    assert items[1].public_dict()["desc"] == "Short spoken answers, in the narrow card."
+    assert items[1].public_dict()["desc_code"] == "assistant.tech_candidate.desc"
+    items[1].desc = "Mine"
+    save_assistants(tmp_path, items)
+    assert load_assistants(tmp_path)[1].public_dict()["desc_code"] is None
+
+
+def test_interface_language_is_never_saved_as_an_edit(tmp_path):
+    i18n.use("pt_BR")
+    try:
+        save_assistants(tmp_path, load_assistants(tmp_path))
+    finally:
+        i18n.use("en")
+    assert json.loads((tmp_path / "assistants.json").read_text())["overrides"] == {}

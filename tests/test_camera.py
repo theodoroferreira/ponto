@@ -12,6 +12,7 @@ from ponto.camera import (
     gst_argv,
     open_camera,
 )
+from ponto.i18n import msg
 
 
 def node(name, desc, media_class="Video/Source", formats=2, device_id=58, id=66):
@@ -88,7 +89,7 @@ async def test_frames_yields_whole_frames():
         async for frame in src.frames():
             out.append(frame)
     assert [len(f) for f in out] == [FRAME_BYTES, FRAME_BYTES]
-    assert info.value.detail == "câmera parou de enviar imagem"
+    assert info.value.detail == "camera stopped sending video"
 
 
 async def test_stop_ends_quietly():
@@ -120,7 +121,7 @@ async def test_open_camera_absent(monkeypatch):
     monkeypatch.setattr(camera, "_pw_dump", dump)
     with pytest.raises(CameraError) as info:
         await open_camera("DroidCam")
-    assert info.value.detail == "câmera não encontrada no PipeWire"
+    assert info.value.detail == "camera not found in PipeWire"
 
 
 async def test_open_camera_zero_formats(monkeypatch):
@@ -134,7 +135,7 @@ async def test_open_camera_zero_formats(monkeypatch):
     monkeypatch.setattr(camera, "reprobe", reprobe)
     with pytest.raises(CameraError) as info:
         await open_camera("DroidCam")
-    assert info.value.detail == "câmera sem formatos: reinicie o wireplumber antes da chamada"
+    assert info.value.detail == "camera has no formats: restart wireplumber before the call"
 
 
 async def test_open_camera_returns_source_for_node(monkeypatch):
@@ -168,3 +169,10 @@ def test_find_skips_unsafe_node_names(name):
 def test_gst_argv_rejects_unsafe_name():
     with pytest.raises(ValueError):
         gst_argv("x ! filesink location=/tmp/x")
+
+
+def test_camera_error_shortens_the_detail_and_keeps_the_code():
+    err = CameraError(msg("camera.failed", detail="x\n" * 500))
+    assert (err.detail.code, "\n" in err.detail) == ("camera.failed", False)
+    assert err.detail.endswith("…") and len(err.detail) < 250
+    assert CameraError("plain").detail == "plain"

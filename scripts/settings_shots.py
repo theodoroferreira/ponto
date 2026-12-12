@@ -5,11 +5,12 @@ Runs inside a separate headless GNOME Shell (1280x840) with a temporary config d
 and scripts/fake_engine.py so the user's real session and config are untouched.
 
 Usage:
-  /usr/bin/python3 scripts/settings_shots.py [output_dir]
+  /usr/bin/python3 scripts/settings_shots.py [--lang en] [output_dir]
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -121,6 +122,7 @@ def _run_capture_worker(out_dir: Path) -> int:
     gi.require_version("Gsk", "4.0")
     from gi.repository import Adw, Gio, GLib, Graphene, Gsk, Gtk  # noqa: E402
 
+    from ponto.settings.gsettings import open_extension_settings
     from ponto.settings.window import SettingsWindow
 
     class ShotApp(Adw.Application):
@@ -134,6 +136,8 @@ def _run_capture_worker(out_dir: Path) -> int:
 
         def do_activate(self) -> None:
             try:
+                if lang := os.environ.get("PONTO_SHOTS_LANG"):
+                    open_extension_settings().set_string("language", lang)
                 self._win = SettingsWindow(self, initial_section="models", force_theme="dark")
                 self._win.present()
                 GLib.timeout_add(700, self._step)
@@ -198,7 +202,7 @@ def _run_capture_worker(out_dir: Path) -> int:
     return app.run([])
 
 
-def _orchestrate(out_dir: Path) -> int:
+def _orchestrate(out_dir: Path, lang: str | None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp_root = Path(tempfile.mkdtemp(prefix="pshots."))
     rt_dir = tmp_root / "rt"
@@ -218,6 +222,8 @@ def _orchestrate(out_dir: Path) -> int:
     env["ADW_DISABLE_PORTAL"] = "1"
     env["GTK_A11Y"] = "none"
     env["PONTO_FAKE_CALIBRATED"] = "1"
+    if lang:
+        env["PONTO_SHOTS_LANG"] = lang
 
     engine_py = REPO / ".venv/bin/python"
     engine_proc = subprocess.Popen(
@@ -257,8 +263,11 @@ def _orchestrate(out_dir: Path) -> int:
 def main() -> int:
     if len(sys.argv) >= 3 and sys.argv[1] == "--worker":
         return _run_capture_worker(Path(sys.argv[2]))
-    out = Path(sys.argv[1]) if len(sys.argv) >= 2 else Path(tempfile.mkdtemp(prefix="ponto-shots-"))
-    return _orchestrate(out)
+    parser = argparse.ArgumentParser(description="Screenshots of every Settings section.")
+    parser.add_argument("output_dir", nargs="?", type=Path)
+    parser.add_argument("--lang", help="interface language, such as en or pt_BR (default: the system's)")
+    args = parser.parse_args()
+    return _orchestrate(args.output_dir or Path(tempfile.mkdtemp(prefix="ponto-shots-")), args.lang)
 
 
 if __name__ == "__main__":

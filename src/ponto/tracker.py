@@ -20,6 +20,7 @@ import numpy as np
 
 from .camera import CameraError
 from .gaze import Calibration, GazeModel, leave_one_point_out, load_calibration, save_calibration
+from .i18n import msg, to_wire
 
 log = logging.getLogger(__name__)
 
@@ -29,8 +30,8 @@ POINT_TIMEOUT_S = 6.0
 NO_FACE_FRAMES = 8
 MIN_GROUPS = 3
 
-MODEL_MISSING = "modelo de rosto ausente: rode ./install.sh"
-NO_FACE_REASON = "rosto não encontrado"
+MODEL_MISSING = msg("camera.model_missing")
+NO_FACE_REASON = msg("calibration.no_face")
 
 
 class Source(Protocol):
@@ -221,7 +222,7 @@ class Tracker:
 
     async def _fail(self, reason: str) -> None:
         log.info("calibration failed: %s", reason)
-        await self._send({"type": "calibration", "event": "failed", "reason": reason})
+        await self._send({"type": "calibration", "event": "failed", **to_wire("reason", reason)})
         await self._end_calibration()
 
     async def _end_calibration(self) -> None:
@@ -248,7 +249,7 @@ class Tracker:
 
     async def _finish(self) -> None:
         if len(set(self._groups)) < MIN_GROUPS:
-            await self._fail("calibração incompleta")
+            await self._fail(msg("calibration.incomplete"))
             return
         self._finishing = True
         try:
@@ -266,7 +267,7 @@ class Tracker:
             except (np.linalg.LinAlgError, ValueError) as exc:
                 log.warning("calibration fit failed: %s", exc)
                 self._finishing = False
-                await self._fail("ajuste falhou")
+                await self._fail(msg("calibration.fit_failed"))
                 return
             width, height = self._cal_size
             created = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -315,7 +316,7 @@ class Tracker:
             except FileNotFoundError as exc:
                 raise CameraError(MODEL_MISSING) from exc
             except Exception as exc:  # MediaPipe failing to load the model
-                raise CameraError(f"modelo de rosto: {exc}") from exc
+                raise CameraError(msg("camera.model_failed", detail=str(exc))) from exc
         return self._estimator
 
     async def _camera_loop(self) -> None:

@@ -14,26 +14,34 @@ import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
+from .i18n import Message, msg
+
 log = logging.getLogger(__name__)
 
 FRAME_W, FRAME_H, FPS = 640, 480, 15
 FRAME_BYTES = FRAME_W * FRAME_H * 3  # BGR
 
 DETAIL_MAX = 80
-NOT_FOUND = "câmera não encontrada no PipeWire"
-NO_FORMATS = "câmera sem formatos: reinicie o wireplumber antes da chamada"
-STOPPED = "câmera parou de enviar imagem"
+NOT_FOUND = msg("camera.not_found")
+NO_FORMATS = msg("camera.no_formats")
+STOPPED = msg("camera.stopped")
 
 # gst-launch parses its arguments as a pipeline description: a node name with
 # spaces or "!" could add elements (e.g. a filesink). Only plain names pass.
 _SAFE_NAME = re.compile(r"[A-Za-z0-9_.:-]+")
 
 
+def _shorten(text: str) -> str:
+    text = text.replace("\n", " ")
+    return text if len(text) <= DETAIL_MAX else text[: DETAIL_MAX - 1] + "…"
+
+
 class CameraError(Exception):
     def __init__(self, detail: str) -> None:
-        detail = detail.replace("\n", " ")
-        if len(detail) > DETAIL_MAX:
-            detail = detail[: DETAIL_MAX - 1] + "…"
+        if isinstance(detail, Message):  # what varies is in its params
+            detail = msg(detail.code, **{k: _shorten(str(v)) for k, v in detail.params.items()})
+        else:
+            detail = _shorten(detail)
         super().__init__(detail)
         self.detail = detail
 
@@ -103,7 +111,7 @@ class FrameSource:
                 limit=FRAME_BYTES * 2,
             )
         except OSError as exc:
-            raise CameraError(f"câmera: {exc.strerror or exc}") from exc
+            raise CameraError(msg("camera.failed", detail=str(exc.strerror or exc))) from exc
         assert self._proc.stdout is not None
         try:
             while not self._stopped:
@@ -150,11 +158,11 @@ async def _pw_dump() -> list[dict]:
         )
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=5)
     except (OSError, asyncio.TimeoutError) as exc:
-        raise CameraError(f"pw-dump falhou: {exc}") from exc
+        raise CameraError(msg("camera.pw_dump_failed", detail=str(exc))) from exc
     try:
         dump = json.loads(out)
     except ValueError as exc:
-        raise CameraError("pw-dump devolveu dados inválidos") from exc
+        raise CameraError(msg("camera.pw_dump_invalid")) from exc
     return dump if isinstance(dump, list) else []
 
 

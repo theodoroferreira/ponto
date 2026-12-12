@@ -15,4 +15,4 @@ rm -f "$APPS_DIR/local.ponto.Settings.desktop"
 rm -f "$ICON_DIR/local.ponto.Settings.svg"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS_DIR" 2>/dev/null || true
 rm -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ponto.sock"
-echo "Removido. Configuração mantida em ${XDG_CONFIG_HOME:-$HOME/.config}/ponto"
+echo "Removed. Configuration kept in ${XDG_CONFIG_HOME:-$HOME/.config}/ponto"

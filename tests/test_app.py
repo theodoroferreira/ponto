@@ -5,6 +5,7 @@ import pytest
 from ponto.app import Engine
 from ponto.audio import AudioError
 from ponto.config import Config
+from ponto.i18n import msg
 from ponto.llm import FakeLLM
 from ponto.transcribe import FakeTranscriber
 
@@ -363,7 +364,11 @@ async def test_state_snapshot():
         "assistant": "mixed",
         "panel": False,
         "gaze": "off",
+        "error_code": None,
+        "error_params": None,
         "gaze_detail": None,
+        "gaze_detail_code": None,
+        "gaze_detail_params": None,
     }
     assert [a["id"] for a in st["assistants"]] == ["mixed", "tech-candidate", "leetcode"]
     for a in st["assistants"]:
@@ -449,10 +454,11 @@ async def test_calibrate_messages_reach_tracker():
 
 async def test_tracker_change_emits_state():
     eng, sent, t = with_tracker()
-    t.status, t.detail = "no_camera", "câmera não encontrada no PipeWire"
+    t.status, t.detail = "no_camera", msg("camera.not_found")
     await t.on_change()
     st = of(sent, "state")[-1]
-    assert (st["gaze"], st["gaze_detail"]) == ("no_camera", "câmera não encontrada no PipeWire")
+    assert (st["gaze"], st["gaze_detail"]) == ("no_camera", "camera not found in PipeWire")
+    assert (st["gaze_detail_code"], st["gaze_detail_params"]) == ("camera.not_found", {})
 
 
 @pytest.mark.parametrize("msg", [
@@ -607,7 +613,9 @@ async def test_missing_provider_key_is_shown_and_not_retried(running):
     eng._backoff = (60,)  # a retry would hang the test
     await eng.handle({"type": "ask", "screenshot_path": None})
     await settle(eng, sent)
-    assert eng.state()["error"] == "sem chave de API do Claude"
+    st = eng.state()
+    assert st["error"] == "no API key for Claude"
+    assert (st["error_code"], st["error_params"]) == ("error.missing_key", {"provider": "Claude"})
 
 
 async def test_reload_reports_and_clears_missing_answer_key():
@@ -629,10 +637,31 @@ async def test_reload_reports_and_clears_missing_answer_key():
 
     eng._loader = bundle({"gemini": FakeLLM([])})
     await eng.handle({"type": "reload"})
-    assert eng.state()["error"] == "sem chave de API do ChatGPT"
+    assert eng.state()["error"] == "no API key for ChatGPT"
     eng._loader = bundle({"gemini": FakeLLM([]), "chatgpt": FakeLLM([])})
     await eng.handle({"type": "reload"})
     assert eng.state()["error"] is None
+
+
+async def test_provider_error_is_sent_raw_without_code(running):
+    eng, sent = await running(replies=[RuntimeError("quota exceeded")] * 3)
+    await eng.handle({"type": "ask", "screenshot_path": None})
+    await settle(eng, sent)
+    st = eng.state()
+    assert st["error"] == "RuntimeError: quota exceeded"
+    assert (st["error_code"], st["error_params"]) == (None, None)
+
+
+async def test_broken_config_file_error_can_be_translated(tmp_path):
+    from ponto.store import load_keys
+
+    (tmp_path / "keys.json").write_text("[]")
+    eng, _ = make()
+    eng._loader = lambda: load_keys(tmp_path)
+    await eng.handle({"type": "reload"})
+    st = eng.state()
+    assert st["error"] == f"{tmp_path}/keys.json: invalid format"
+    assert (st["error_code"], st["error_params"]) == ("error.file_format", {"path": f"{tmp_path}/keys.json"})
 
 
 async def test_answers_without_gemini_key_but_cannot_listen():

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..camera import _SAFE_NAME
+from ..i18n import t
 
 
 @dataclass(frozen=True)
@@ -65,8 +66,8 @@ def list_cameras() -> list[tuple[str, str]]:
 
 def parse_audio_sources(sources: list[dict]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """Return (mic_options, desktop_monitor_options) from `pactl -f json list sources`."""
-    mics: list[tuple[str, str]] = [("@DEFAULT_SOURCE@", "Padrão do sistema")]
-    monitors: list[tuple[str, str]] = [("@DEFAULT_MONITOR@", "Saída padrão (monitor)")]
+    mics: list[tuple[str, str]] = [("@DEFAULT_SOURCE@", t("general.mic_default"))]
+    monitors: list[tuple[str, str]] = [("@DEFAULT_MONITOR@", t("general.desktop_default"))]
     seen_mics = {"@DEFAULT_SOURCE@"}
     seen_mons = {"@DEFAULT_MONITOR@"}
     for src in sources:

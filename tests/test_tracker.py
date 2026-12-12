@@ -51,7 +51,7 @@ class FakeCamera:
             await asyncio.sleep(0.001)
             yield f
         if not self.hold:
-            raise CameraError("câmera parou de enviar imagem")
+            raise CameraError("camera stopped sending video")
         while not self.stopped:
             await asyncio.sleep(0.001)
             if self.scene is not None and not self.stopped:
@@ -241,11 +241,11 @@ async def test_on_twice_opens_camera_once(mk):
 
 
 async def test_camera_error_sets_detail_and_retries(mk):
-    h = mk([FakeCamera(fail="câmera não encontrada no PipeWire"),
+    h = mk([FakeCamera(fail="camera not found in PipeWire"),
             FakeCamera([frame((960, 540))])], calibrated=(W, H))
     await h.tracker.set_on(True, W, H)
     await until(lambda: len(h.of("gaze_point")) >= 1)
-    assert ("no_camera", "câmera não encontrada no PipeWire") in h.changes
+    assert ("no_camera", "camera not found in PipeWire") in h.changes
     assert (h.tracker.status, h.tracker.detail) == ("tracking", None)
 
 
@@ -255,12 +255,12 @@ async def test_camera_dies_midway_then_returns(mk):
     h = mk([first, second], calibrated=(W, H))
     await h.tracker.set_on(True, W, H)
     await until(lambda: second.started and len(h.of("gaze_point")) >= 4)
-    assert ("no_camera", "câmera parou de enviar imagem") in h.changes
+    assert ("no_camera", "camera stopped sending video") in h.changes
     assert (h.tracker.status, h.tracker.detail) == ("tracking", None)
 
 
 async def test_no_points_while_camera_is_down(mk):
-    h = mk([FakeCamera(fail="câmera não encontrada no PipeWire")], calibrated=(W, H),
+    h = mk([FakeCamera(fail="camera not found in PipeWire")], calibrated=(W, H),
            backoff=(0.01,))
     await h.tracker.set_on(True, W, H)
     await until(lambda: h.tracker.status == "no_camera")
@@ -277,7 +277,7 @@ async def test_missing_model_reports_detail(mk):
            backoff=(0.01,))
     await h.tracker.set_on(True, W, H)
     await until(lambda: h.tracker.status == "no_camera")
-    assert h.tracker.detail == "modelo de rosto ausente: rode ./install.sh"
+    assert h.tracker.detail == "face model missing: run ./install.sh"
 
 
 async def calibrate(h, scene, points=POINTS, start=True):
@@ -324,16 +324,18 @@ async def test_point_times_out_without_face(mk):
     await h.tracker.calibrate_start(W, H)
     await h.tracker.calibrate_point(0, 960, 540)
     await until(lambda: h.of("calibration", "failed"))
-    assert h.of("calibration", "failed")[0]["reason"] == "rosto não encontrado"
+    failed = h.of("calibration", "failed")[0]
+    assert failed["reason"] == "face not found"
+    assert (failed["reason_code"], failed["reason_params"]) == ("calibration.no_face", {})
     assert not h.path.exists()
     await until(lambda: h.tracker.status == "off")
 
 
 async def test_camera_error_during_calibration_fails_it(mk):
-    h = mk([FakeCamera(fail="câmera não encontrada no PipeWire")])
+    h = mk([FakeCamera(fail="camera not found in PipeWire")])
     await h.tracker.calibrate_start(W, H)
     await until(lambda: h.of("calibration", "failed"))
-    assert h.of("calibration", "failed")[0]["reason"] == "câmera não encontrada no PipeWire"
+    assert h.of("calibration", "failed")[0]["reason"] == "camera not found in PipeWire"
     assert h.tracker.status == "off"
 
 

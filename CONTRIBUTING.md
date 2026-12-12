@@ -1,6 +1,6 @@
 # Contributing to Ponto
 
-Contributions, bug fixes, and **platform ports** (Windows, macOS, Hyprland, KDE Plasma, Sway/Niri, and newer GNOME versions) are very welcome!
+Contributions, bug fixes, **translations**, and **platform ports** (Windows, macOS, Hyprland, KDE Plasma, Sway/Niri, and newer GNOME versions) are very welcome!
 
 ## Why porting Ponto is straightforward
 
@@ -54,6 +54,20 @@ To build a `.deb` package locally:
 ```bash
 ./scripts/build-deb.sh
 ```
+
+## Adding a language
+
+Every interface text lives in `src/ponto/locales`, one file per language. No code changes are needed:
+
+1. Copy `src/ponto/locales/en.json` to a file named after your language: `es.json`, or `es_MX.json` for a regional variant.
+2. Set `_name` to the language's own name, such as `"Español"`. That is what people see in **General → Interface language**.
+3. Translate the values. Keep the keys and anything in braces (`{name}`, `{px}`) as they are; you can move the variables within the sentence.
+4. Run `uv run pytest tests/test_locales.py`. It checks the JSON, the keys, and the variables. Texts you leave out appear in English, and the test lists them as a warning.
+5. Run `./install.sh`, log out and back in, and pick your language to see it in place. Keep dock texts short, since space there is tight.
+
+To capture every Settings section in your language without touching your own configuration, run `/usr/bin/python3 scripts/settings_shots.py --lang es shots` (requires `gnome-shell`).
+
+If you add or change a text in the code, add its key to `en.json` in the same pull request. Other languages can catch up later.
 
 ## Pull Request guidelines
 

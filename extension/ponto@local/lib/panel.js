@@ -7,7 +7,7 @@
 // separator + ask, listen, gear). Warnings and short confirmations show in a
 // pill under the dock. The card below has a title row (kind of answer,
 // previous / next with a counter) and the text; when there is more text below,
-// a fade and a "mais abaixo" button sit over its bottom. Everything else lets
+// a fade and a "more below" button sit over its bottom. Everything else lets
 // clicks through.
 //
 // A new answer rises to the top of the view as its text arrives, then the view
@@ -38,6 +38,7 @@ import {
 } from './geometry.js';
 import {clampToScreen, dockDelta, followGeometry, outsideMargin, smoothGaze, updateDwell} from './gaze.js';
 import {Follower, TAU, glide, locate, scrollTarget, splitWords} from './follow.js';
+import {t as _t, tr} from './i18n.js';
 import {makeIcon, setIcon} from './icons.js';
 import {isCodeAnswer, markdownToPango} from './markdown.js';
 import {fadeStyle, glassStyle, onColors, resolveTheme, withAlpha} from './theme.js';
@@ -69,21 +70,21 @@ const LEVEL_BARS = [6, 12, 8];
 
 const DEFAULT_ASSISTANTS = [
     {id: 'mixed', short: 'Mixed', label: 'Mixed', width: 'answer', menu: true,
-        desc: 'Adapta o formato: fala direta ou notas estruturadas.'},
+        descCode: 'assistant.mixed.desc'},
     {id: 'tech-candidate', short: 'Tech', label: 'Tech Candidate', width: 'narrow', menu: true,
-        desc: 'Respostas faladas e curtas, no card estreito.'},
+        descCode: 'assistant.tech_candidate.desc'},
     {id: 'leetcode', short: 'LeetCode', label: 'LeetCode Assistant', width: 'wide', menu: true,
-        desc: 'Notas detalhadas em tópicos, no card largo.'},
+        descCode: 'assistant.leetcode.desc'},
 ];
 
-const KIND_LABEL = {ask: 'Print + pergunta', auto: 'Automática'};
+const KIND_LABEL = {ask: 'panel.answer_ask', auto: 'panel.answer_auto'};
 
 // Pill under the dock while gaze tracking is wanted: [tone, text].
 const GAZE_TOAST = {
-    no_face: ['amber', () => 'sem rosto na câmera'],
-    no_camera: ['red', detail => detail || 'câmera indisponível'],
-    uncalibrated: ['amber', () => 'olhar: calibre primeiro'],
-    calibrating: ['blue', () => 'calibrando…'],
+    no_face: ['amber', () => _t('toast.no_face')],
+    no_camera: ['red', detail => tr(detail) || _t('toast.no_camera')],
+    uncalibrated: ['amber', () => _t('toast.uncalibrated')],
+    calibrating: ['blue', () => _t('toast.calibrating')],
 };
 const GAZE_TONE = {no_face: 'amber', uncalibrated: 'amber', no_camera: 'red'};
 
@@ -103,6 +104,7 @@ function normalizeAssistants(list) {
             label,
             short: String(a.short || label.slice(0, 12)),
             desc: String(a.desc ?? ''),
+            descCode: a.desc_code ?? null,
             width: a.width === 'narrow' || a.width === 'wide' || a.width === 'answer'
                 ? a.width : 'answer',
             menu: a.menu !== false,
@@ -174,6 +176,7 @@ export class PanelView {
         this._view = null;  // what the dock shows, from _refreshDock()
         this._dockRect = null;  // where the dock is, in monitor coordinates
         this._extent = null;  // {x, w}: horizontal span of dock and card together
+        this._texts = [];  // [actor, property, key] of the fixed texts, see retranslate()
         this._buttons = [];  // [button, () => style] restyled on hover and theme changes
         this._menuButtons = [];  // assistant rows, rebuilt when assistants change
 
@@ -262,8 +265,23 @@ export class PanelView {
 
     // ---- building ---------------------------------------------------------
 
+    // Sets a fixed text and remembers it for a language change.
+    _tr(actor, property, key) {
+        this._texts.push([actor, property, key]);
+        actor[property] = _t(key);
+        return actor;
+    }
+
+    // The interface language changed: same panel, new texts.
+    retranslate() {
+        for (const [actor, property, key] of this._texts)
+            actor[property] = _t(key);
+        this._rebuildMenuItems();
+        this._refreshDock();
+    }
+
     // A button restyled by style() on every theme change and hover change.
-    _button(child, style, onClick, accessibleName, bucket = this._buttons) {
+    _button(child, style, onClick, accessibleName = '', bucket = this._buttons) {
         const button = new St.Button({
             child,
             reactive: true,
@@ -295,8 +313,8 @@ export class PanelView {
             height: m.gripHeight,
             y_align: Clutter.ActorAlign.CENTER,
             child: this._gripIcon,
-            accessible_name: 'Mover painel',
         });
+        this._tr(this._grip, 'accessible_name', 'panel.move');
         this._pan = new Clutter.PanGesture();
         this._pan.set_begin_threshold(0);
         this._pan.connect('recognize', () => this._onDragBegin());
@@ -314,7 +332,7 @@ export class PanelView {
         assistantBox.add_child(this._assistantLabel);
         assistantBox.add_child(this._assistantChevron);
         this._assistantButton = this._button(assistantBox, hover => this._assistantStyle(hover),
-            () => this.toggleMenu(), 'Trocar assistente (Ctrl+Super+A)');
+            () => this.toggleMenu());
 
         // Status: dot, text, level bars or a muted mic.
         this._dot = new St.Widget({width: 8, height: 8, y_align: Clutter.ActorAlign.CENTER});
@@ -332,11 +350,12 @@ export class PanelView {
 
         this._gazeIcon = makeIcon('target', this._theme.text2, m.iconSize);
         this._gazeButton = this._button(this._gazeIcon, hover => this._toggleStyle('gaze', hover),
-            () => this._handlers.gaze?.('toggle'), 'Seguir o olhar (Ctrl+Super+G)');
+            () => this._handlers.gaze?.('toggle'));
+        this._tr(this._gazeButton, 'accessible_name', 'panel.gaze');
         this._captureIcon = makeIcon('eye-off', this._theme.text2, m.iconSize);
         this._captureButton = this._button(this._captureIcon,
             hover => this._toggleStyle('capture', hover),
-            () => this._handlers.capture?.(), 'Painel em prints e gravações');
+            () => this._handlers.capture?.());
         this._separator = new St.Widget({width: 1, height: m.sepHeight, y_align: Clutter.ActorAlign.CENTER});
 
         this._askIcon = makeIcon('chat', this._theme.text2, m.smallIcon);
@@ -345,7 +364,8 @@ export class PanelView {
         askBox.add_child(this._askIcon);
         askBox.add_child(this._askLabel);
         this._askButton = this._button(askBox, hover => this._pillStyle(hover),
-            () => this._handlers.action?.('ask'), 'Print e perguntar (Ctrl+Super+Enter)');
+            () => this._handlers.action?.('ask'));
+        this._tr(this._askButton, 'accessible_name', 'panel.ask');
 
         this._listenIcon = makeIcon('mic', this._theme.text2, m.smallIcon);
         this._listenLabel = new St.Label({y_align: Clutter.ActorAlign.CENTER});
@@ -354,11 +374,13 @@ export class PanelView {
         listenBox.add_child(this._listenLabel);
         this._listenButton = this._button(listenBox,
             hover => this._pillStyle(hover),
-            () => this._handlers.action?.('listen'), 'Ligar ou desligar escuta (Ctrl+Super+L)');
+            () => this._handlers.action?.('listen'));
+        this._tr(this._listenButton, 'accessible_name', 'panel.listen');
 
         this._gearIcon = makeIcon('gear', this._theme.text2, m.iconSize);
         this._gearButton = this._button(this._gearIcon, hover => this._gearStyle(hover),
-            () => this._handlers.settings?.(), 'Configurações do Ponto');
+            () => this._handlers.settings?.());
+        this._tr(this._gearButton, 'accessible_name', 'panel.settings');
 
         this._dockItems = {
             grip: this._grip,
@@ -449,7 +471,8 @@ export class PanelView {
         this._menu.add_child(this._menuHairs[1]);
 
         this._calibrateIcon = makeIcon('target', this._theme.text2, 15);
-        this._calibrateLabel = new St.Label({text: 'Calibrar olhar', y_align: Clutter.ActorAlign.CENTER});
+        this._calibrateLabel = this._tr(new St.Label({y_align: Clutter.ActorAlign.CENTER}),
+            'text', 'panel.calibrate');
         const calibrateBox = row({x_expand: true, style: 'spacing: 10px;'});
         calibrateBox.add_child(new St.Bin({width: 16, child: this._calibrateIcon}));
         calibrateBox.add_child(this._calibrateLabel);
@@ -457,12 +480,13 @@ export class PanelView {
             () => {
                 this._setMenuOpen(false);
                 this._handlers.gaze?.('calibrate');
-            }, 'Calibrar olhar');
+            });
+        this._tr(this._calibrateButton, 'accessible_name', 'panel.calibrate');
         this._calibrateButton.x_expand = true;
         this._menu.add_child(this._calibrateButton);
 
         this._menuFooter = row();
-        this._menuFooter.add_child(new St.Label({text: 'Alternar assistente', x_expand: true}));
+        this._menuFooter.add_child(this._tr(new St.Label({x_expand: true}), 'text', 'panel.cycle_assistant'));
         this._menuFooter.add_child(new St.Label({text: '⌃❖A'}));
         this._menu.add_child(this._menuFooter);
     }
@@ -481,14 +505,15 @@ export class PanelView {
             const checkSlot = new St.Bin({width: 16, height: 20, child: check,
                 y_align: Clutter.ActorAlign.START});
             const title = new St.Label({text: item.label});
-            const desc = wrapLabel({text: item.desc});
+            const descText = tr({text: item.desc ?? '', code: item.descCode});
+            const desc = wrapLabel({text: descText});
             const text = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
                 x_expand: true,
                 style: 'spacing: 2px;',
             });
             text.add_child(title);
-            if (item.desc)
+            if (descText)
                 text.add_child(desc);
             const box = new St.BoxLayout({x_expand: true, style: 'spacing: 10px;'});
             box.add_child(checkSlot);
@@ -521,11 +546,13 @@ export class PanelView {
         this._cardTitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._prevIcon = makeIcon('chevron-left', this._theme.text2, 14);
         this._prevButton = this._button(this._prevIcon, hover => this._navStyle(hover),
-            () => this.showPrevious(), 'Resposta anterior (Ctrl+Super+←)');
+            () => this.showPrevious());
+        this._tr(this._prevButton, 'accessible_name', 'panel.previous');
         this._counter = new St.Label({y_align: Clutter.ActorAlign.CENTER});
         this._nextIcon = makeIcon('chevron-right', this._theme.text2, 14);
         this._nextButton = this._button(this._nextIcon, hover => this._navStyle(hover),
-            () => this.showNext(), 'Próxima resposta (Ctrl+Super+→)');
+            () => this.showNext());
+        this._tr(this._nextButton, 'accessible_name', 'panel.next');
         this._cardHead = row({height: CARD_HEAD, reactive: false});
         for (const a of [this._cardTitle, this._prevButton, this._counter, this._nextButton])
             this._cardHead.add_child(a);
@@ -556,10 +583,11 @@ export class PanelView {
         this._moreShortcut = new St.Label({text: '⌃❖↓', y_align: Clutter.ActorAlign.CENTER});
         const moreBox = row({style: 'spacing: 8px;'});
         moreBox.add_child(this._moreIcon);
-        moreBox.add_child(new St.Label({text: 'mais abaixo', y_align: Clutter.ActorAlign.CENTER}));
+        moreBox.add_child(this._tr(new St.Label({y_align: Clutter.ActorAlign.CENTER}), 'text', 'panel.more'));
         moreBox.add_child(this._moreShortcut);
         this._moreButton = this._button(moreBox, () => this._moreStyle(),
-            () => this.scroll(1), 'Mais abaixo: rolar (Ctrl+Super+↓)');
+            () => this.scroll(1));
+        this._tr(this._moreButton, 'accessible_name', 'panel.more_tip');
         this._moreButton.set({
             visible: false,
             x_expand: true,
@@ -648,13 +676,13 @@ export class PanelView {
 
         let tone, text;
         if (!connected || st.error)
-            [tone, text] = ['red', 'Erro'];
+            [tone, text] = ['red', _t('panel.status_error')];
         else if (st.busy)
-            [tone, text] = ['blue', 'Pensando…'];
+            [tone, text] = ['blue', _t('panel.status_busy')];
         else if (st.listening)
-            [tone, text] = ['amber', st.mic ? 'Ouvindo' : 'Mic mudo'];
+            [tone, text] = ['amber', _t(st.mic ? 'panel.status_listening' : 'panel.status_muted')];
         else
-            [tone, text] = ['gray', 'Parado'];
+            [tone, text] = ['gray', _t('panel.status_idle')];
 
         let toast = null;
         const showGazeWarnings = this._settings.get_boolean('gaze-warnings');
@@ -662,11 +690,11 @@ export class PanelView {
         if (this._flashText)
             toast = [this._flashTone, this._flashText];
         else if (!connected)
-            toast = ['red', 'motor desconectado'];
+            toast = ['red', _t('toast.disconnected')];
         else if (gazeToast)
             toast = [gazeToast[0], gazeToast[1](gaze.detail)];
         else if (st.error)
-            toast = ['red', st.error];
+            toast = ['red', tr(st.error)];
 
         this._view = {
             assistant,
@@ -680,13 +708,12 @@ export class PanelView {
 
         this._assistantLabel.text = assistant.short;
         this._assistantButton.accessible_name =
-            `Assistente: ${assistant.label}. Trocar assistente (Ctrl+Super+A)`;
+            _t('panel.current_assistant', {name: assistant.label});
         this._status.text = text;
         this._bars.visible = this._view.bars;
         this._micOff.visible = this._view.micOff;
-        this._captureButton.accessible_name = this._capturable
-            ? 'Painel visível em prints e gravações. Esconder da captura'
-            : 'Painel invisível em prints e gravações. Mostrar na captura';
+        this._captureButton.accessible_name =
+            _t(this._capturable ? 'panel.capture_on' : 'panel.capture_off');
         this._toast.visible = Boolean(this._view.toast) && !this._calibrating;
         this._toastLabel.text = this._view.toast?.text ?? '';
         this._refreshCardHead();
@@ -833,7 +860,7 @@ export class PanelView {
         this._card.visible = true;
         // A new answer is brought into view, except an automatic one while the
         // user is reading (scrolled/jumped or reading aloud): then the counter
-        // and the "mais abaixo" cue show it. When blocked only by reading aloud
+        // and the "more below" cue show it. When blocked only by reading aloud
         // on the latest answer, advance automatically once reading finishes or
         // pauses.
         if (kind === 'ask' || this._answers.length === 1 || !this._isReading()) {
@@ -943,7 +970,7 @@ export class PanelView {
         const n = this._answers.length;
         const index = Math.max(0, this._answers.indexOf(this._current));
         const answer = this._current ?? this._answers[n - 1];
-        let title = KIND_LABEL[answer?.kind] ?? 'Resposta';
+        let title = _t(KIND_LABEL[answer?.kind] ?? 'panel.answer');
         if (this._wide)
             title += ` · ${this._view?.assistant.label ?? ''}`;
         this._cardTitle.text = title;

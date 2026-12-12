@@ -214,9 +214,9 @@ def test_parse_cameras_audio_sources_and_calibration_meta(tmp_path):
         {"name": "alsa_output.pci.monitor", "description": "Monitor of Built-in Audio", "monitor_source": True},
     ]
     mics, monitors = parse_audio_sources(pactl)
-    assert ("@DEFAULT_SOURCE@", "Padrão do sistema") == mics[0]
+    assert ("@DEFAULT_SOURCE@", "System default") == mics[0]
     assert ("alsa_input.usb", "Headset Mic") in mics
-    assert ("@DEFAULT_MONITOR@", "Saída padrão (monitor)") == monitors[0]
+    assert ("@DEFAULT_MONITOR@", "Default output (monitor)") == monitors[0]
     assert ("alsa_output.pci.monitor", "Monitor of Built-in Audio") in monitors
 
     gaze_file = tmp_path / "gaze.json"
@@ -290,7 +290,7 @@ def test_control_parse_and_query_status(tmp_path):
     assert st2.needs_relogin and not st2.ext_enabled
 
     ok, msg = set_ponto_enabled(True, run=run_relogin, extension_dirs=[ext_dir])
-    assert ok and "logout" in msg.lower()
+    assert ok and "log out" in msg.lower()
     assert ["systemctl", "--user", "enable", "--now", "ponto.service"] in calls
     assert [
         "gsettings",
@@ -331,12 +331,12 @@ def test_control_toggle_on_and_off(tmp_path):
         return CmdResult(0)
 
     ok_off, msg_off = set_ponto_enabled(False, run=fake_run, extension_dirs=[ext_dir])
-    assert ok_off and "desligado" in msg_off.lower()
+    assert ok_off and msg_off == "Ponto is off"
     assert ["gnome-extensions", "disable", "ponto@local"] in calls
     assert ["systemctl", "--user", "disable", "--now", "ponto.service"] in calls
 
     calls.clear()
     ok_on, msg_on = set_ponto_enabled(True, run=fake_run, extension_dirs=[ext_dir])
-    assert ok_on and "ligado" in msg_on.lower()
+    assert ok_on and msg_on == "Ponto is on"
     assert ["systemctl", "--user", "enable", "--now", "ponto.service"] in calls
     assert ["gnome-extensions", "enable", "ponto@local"] in calls

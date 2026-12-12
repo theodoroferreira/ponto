@@ -1,4 +1,4 @@
-"""Page 4: Leitura (preview, scrolling, voice scrolling, card appearance)."""
+"""Page 4: Reading (preview, scrolling, voice scrolling, card appearance)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
+from ...i18n import t
 from ..theme import TOKENS
 from ..widgets import (
     GroupBox,
@@ -39,8 +40,8 @@ class ReadingPage(Gtk.Box):
 
         self.append(
             make_page_header(
-                "Leitura",
-                "Como o texto da resposta se mexe enquanto você lê e fala.",
+                t("nav.reading"),
+                t("reading.intro"),
             )
         )
 
@@ -68,11 +69,10 @@ class ReadingPage(Gtk.Box):
         htext.set_valign(Gtk.Align.CENTER)
         htext.set_hexpand(True)
         htext.set_margin_end(20)
-        ht = Gtk.Label(label="Linha de leitura", xalign=0.0)
+        ht = Gtk.Label(label=t("reading.line"), xalign=0.0)
         ht.add_css_class("ponto-row-title")
         hd = Gtk.Label(
-            label="Com a rolagem automática, a frase que você está falando fica nesta altura do card. "
-            "O que já foi lido sobe e esmaece.",
+            label=t("reading.line_desc"),
             xalign=0.0,
             wrap=True,
         )
@@ -82,7 +82,7 @@ class ReadingPage(Gtk.Box):
         hero.append(htext)
         self.append(hero)
 
-        # ---- Rolagem
+        # ---- Scrolling
         scroll_group = GroupBox()
         self._pointer_sw = make_switch(
             self._settings.get_boolean("scroll-pointer"),
@@ -90,8 +90,8 @@ class ReadingPage(Gtk.Box):
         )
         scroll_group.add_row(
             make_row(
-                "Rolar com mouse e touchpad",
-                "Além de ⌃❖↑ / ↓, que sempre funcionam",
+                t("reading.pointer"),
+                t("reading.pointer_desc"),
                 self._pointer_sw,
             )
         )
@@ -102,18 +102,18 @@ class ReadingPage(Gtk.Box):
         )
         scroll_group.add_row(
             make_row(
-                "Rolagem automática pela fala",
-                "O texto acompanha o que você está lendo em voz alta",
+                t("reading.follow"),
+                t("reading.follow_desc"),
                 self._follow_sw,
-                badge=("Beta", "accent"),
+                badge=(t("reading.beta"), "accent"),
             )
         )
 
         # Only shown while the voice scrolling is on.
         self._follow_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self._line_slider = SliderRow(
-            "Altura da linha de leitura",
-            "Perto do topo deixa o olho mais perto da câmera",
+            t("reading.line_height"),
+            t("reading.line_height_desc"),
             10,
             60,
             1,
@@ -123,7 +123,7 @@ class ReadingPage(Gtk.Box):
             indent=True,
         )
         self._reaction_seg = SegmentedControl(
-            [("smooth", "Suave"), ("normal", "Normal"), ("fast", "Rápida")],
+            [("smooth", t("reading.reaction_smooth")), ("normal", t("reading.reaction_normal")), ("fast", t("reading.reaction_fast"))],
             self._settings.get_string("follow-smoothness"),
             lambda v: self._set_str("follow-smoothness", v),
         )
@@ -134,14 +134,14 @@ class ReadingPage(Gtk.Box):
         for row in (
             self._line_slider.widget,
             make_row(
-                "Reação",
-                "Quão rápido o texto anda quando você avança",
+                t("reading.reaction"),
+                t("reading.reaction_desc"),
                 self._reaction_seg,
                 indent=True,
             ),
             make_row(
-                "Pausar quando eu rolar",
-                "Rolar à mão para a automática até a próxima resposta",
+                t("reading.pause"),
+                t("reading.pause_desc"),
                 self._pause_sw,
                 indent=True,
             ),
@@ -150,9 +150,9 @@ class ReadingPage(Gtk.Box):
             self._follow_rows.append(row)
         self._follow_rows.set_visible(self._follow_sw.get_active())
         scroll_group.add_row(self._follow_rows, hairline=False)
-        self.append(make_section("Rolagem", scroll_group))
+        self.append(make_section(t("reading.scrolling"), scroll_group))
 
-        # ---- Card da resposta
+        # ---- Answer card
         card_group = GroupBox()
         self._more_sw = make_switch(
             self._settings.get_boolean("card-more"),
@@ -160,8 +160,8 @@ class ReadingPage(Gtk.Box):
         )
         card_group.add_row(
             make_row(
-                'Botão "mais abaixo"',
-                "Aparece no fim do card quando há mais texto",
+                t("reading.more"),
+                t("reading.more_desc"),
                 self._more_sw,
             )
         )
@@ -172,28 +172,28 @@ class ReadingPage(Gtk.Box):
         )
         card_group.add_row(
             make_row(
-                "Esmaecer o fim do texto",
-                "Degradê que indica que a resposta continua",
+                t("reading.fade"),
+                t("reading.fade_desc"),
                 self._fade_sw,
             )
         )
 
         self._width_seg = SegmentedControl(
-            [("narrow", "Estreito"), ("wide", "Largo"), ("assistant", "Por assistente")],
+            [("narrow", t("width.narrow")), ("wide", t("width.wide")), ("assistant", t("reading.width_assistant"))],
             self._settings.get_string("card-width"),
             lambda v: self._set_str("card-width", v),
         )
         card_group.add_row(
             make_row(
-                "Largura",
-                '"Por assistente" usa o que cada um define',
+                t("reading.width"),
+                t("reading.width_desc"),
                 self._width_seg,
             )
         )
 
         self._font_slider = SliderRow(
-            "Tamanho do texto",
-            "No card estreito, +2 px",
+            t("reading.font"),
+            t("reading.font_desc"),
             12,
             22,
             1,
@@ -204,8 +204,8 @@ class ReadingPage(Gtk.Box):
         card_group.add_row(self._font_slider.widget)
 
         self._opacity_slider = SliderRow(
-            "Opacidade do card",
-            "Também muda com ⌃❖= / −",
+            t("reading.opacity"),
+            t("reading.opacity_desc"),
             40,
             100,
             1,
@@ -214,12 +214,12 @@ class ReadingPage(Gtk.Box):
             lambda v: (self._set_int("card-opacity", int(v)), self._preview.queue_draw()),
         )
         card_group.add_row(self._opacity_slider.widget)
-        self.append(make_section("Card da resposta", card_group))
+        self.append(make_section(t("reading.card"), card_group))
 
         # Keep opacity slider synced when user presses Ctrl+Super+= / -
-        self._settings.connect(
-            "changed::card-opacity",
-            lambda *_a: (
+        self._ctx.watch_setting(
+            "card-opacity",
+            lambda: (
                 self._opacity_slider.set_value(self._settings.get_int("card-opacity")),
                 self._preview.queue_draw(),
             ),
@@ -294,15 +294,15 @@ class ReadingPage(Gtk.Box):
 
     def _set_bool(self, key: str, val: bool) -> None:
         self._settings.set_boolean(key, val)
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _set_str(self, key: str, val: str) -> None:
         self._settings.set_string(key, val)
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _set_int(self, key: str, val: int) -> None:
         self._settings.set_int(key, val)
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def on_theme_changed(self) -> None:
         self._preview.queue_draw()

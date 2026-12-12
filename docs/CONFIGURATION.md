@@ -13,7 +13,7 @@ Most changes made in the Settings app take effect immediately without restarting
 
 ## Providers & Models
 
-Select a provider in **Modelos e chaves** (or set `answer_model` / `auto_model` directly in `config.toml`). The provider is inferred from the model name:
+Select a provider in **Models & keys** (or set `answer_model` / `auto_model` directly in `config.toml`). The provider is inferred from the model name:
 
 | Provider | Model prefixes | Default ask model | Default auto / summary model |
 |---|---|---|---|
@@ -82,6 +82,7 @@ gsettings --schemadir "$S" set org.gnome.shell.extensions.ponto toggle-listen "[
 
 | Key | Default | Description |
 |---|---|---|
+| `language` | `'auto'` | Interface language: `'auto'` follows the system, or a code from `src/ponto/locales` such as `'en'` or `'pt_BR'` |
 | `theme` | `'auto'` | `'auto'`, `'dark'`, or `'light'` (synced with Settings app) |
 | `dock-order` | `['grip','assistant','status','gaze','capture','ask','listen','gear']` | Order of controls on the dock |
 | `dock-hidden` | `[]` | Hidden dock item IDs |
@@ -118,17 +119,19 @@ Eye tracking reads your camera through **PipeWire** so browsers and video-call a
    - **Firefox**: `about:config` → `media.webrtc.camera.allow-pipewire` = `true`, then restart.
    - **Chrome / Chromium**: `chrome://flags/#enable-webrtc-pipewire-camera` → **Enabled**, then restart.
 2. If using **DroidCam**, connect it *before* opening your browser.
-3. Toggle eye tracking with `Ctrl+Super+G` or the target button on the dock. On first use, a 9-point calibration runs automatically (~18 s). You can recalibrate anytime from `✦` → **Calibrar olhar**.
+3. Toggle eye tracking with `Ctrl+Super+G` or the target button on the dock. On first use, a 9-point calibration runs automatically (~18 s). You can recalibrate anytime from `✦` → **Calibrate gaze**.
 
 ### Common Dock Warnings
 
+Shown here in English; the dock uses your interface language.
+
 | Warning | Fix |
 |---|---|
-| `sem rosto na câmera` | Face is obscured or lighting is too low; tracking resumes automatically when detected. |
-| `câmera não encontrada no PipeWire` | Camera is disconnected, wrong name in `camera`, or another app opened `/dev/video0` directly (bypassing PipeWire). |
-| `câmera sem formatos: reinicie o wireplumber antes da chamada` | Virtual camera connected after PipeWire started. Run `systemctl --user restart wireplumber` **outside a call** (briefly resets audio/video streams). |
-| `câmera parou de enviar imagem` | Camera disconnected; the engine reconnects automatically. |
-| `olhar: calibre primeiro` | Calibration missing or saved for a different monitor resolution. |
+| `no face on camera` | Face is obscured or lighting is too low; tracking resumes automatically when detected. |
+| `camera not found in PipeWire` | Camera is disconnected, wrong name in `camera`, or another app opened `/dev/video0` directly (bypassing PipeWire). |
+| `camera has no formats: restart wireplumber before the call` | Virtual camera connected after PipeWire started. Run `systemctl --user restart wireplumber` **outside a call** (briefly resets audio/video streams). |
+| `camera stopped sending video` | Camera disconnected; the engine reconnects automatically. |
+| `eye tracking: calibrate first` | Calibration missing or saved for a different monitor resolution. |
 
 ---
 

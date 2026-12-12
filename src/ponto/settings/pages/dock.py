@@ -8,6 +8,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, GObject, Gtk  # noqa: E402
 
+from ...i18n import t
 from ..theme import TOKENS
 from ..widgets import (
     GroupBox,
@@ -21,15 +22,16 @@ from ..widgets import (
     make_switch,
 )
 
+# id -> keys of its name and description
 DOCK_META: dict[str, tuple[str, str]] = {
-    "grip": ("Alça de mover", "Arrastar a dock; as setas ⌃❖⇧ também movem"),
-    "assistant": ("Seletor de assistente ✦", "Abre o menu expandindo a dock"),
-    "status": ("Status do motor", "Ponto colorido e estado (parado, ouvindo…)"),
-    "gaze": ("Seguir o olhar", "Alvo · ⌃❖G"),
-    "capture": ("Visível na captura", "Olho · mostra o painel em prints e gravações"),
-    "ask": ("Perguntar", "Print + perguntar · ⌃❖↵"),
-    "listen": ("Ouvir", "Liga e desliga a escuta · ⌃❖L"),
-    "gear": ("Configurações", "Engrenagem que abre este app"),
+    "grip": ("dock.grip", "dock.grip_desc"),
+    "assistant": ("dock.assistant", "dock.assistant_desc"),
+    "status": ("dock.status", "dock.status_desc"),
+    "gaze": ("dock.gaze", "dock.gaze_desc"),
+    "capture": ("dock.capture", "dock.capture_desc"),
+    "ask": ("dock.ask", "dock.ask_desc"),
+    "listen": ("dock.listen", "dock.listen_desc"),
+    "gear": ("dock.gear", "dock.gear_desc"),
 }
 
 DEFAULT_ORDER = list(DOCK_META.keys())
@@ -44,9 +46,8 @@ class DockPage(Gtk.Box):
 
         self.append(
             make_page_header(
-                "Dock",
-                "Escolha o que aparece na dock e em que ordem. Arraste pela alça para reordenar; "
-                "a prévia muda na hora.",
+                t("nav.dock"),
+                t("dock.intro"),
             )
         )
 
@@ -76,27 +77,26 @@ class DockPage(Gtk.Box):
         self._items_group = GroupBox()
         self.append(
             make_section(
-                "Botões",
+                t("dock.buttons"),
                 self._items_group,
-                footnote="Os atalhos de teclado continuam valendo mesmo com o botão escondido. "
-                "Sem a engrenagem, abra este app pelo menu de aplicativos.",
+                footnote=t("dock.buttons_note"),
             )
         )
 
         # ---- Proportions
         prop_group = GroupBox()
         self._height_seg = SegmentedControl(
-            [("compact", "Compacta"), ("standard", "Padrão"), ("large", "Grande")],
+            [("compact", t("dock.height_compact")), ("standard", t("dock.height_standard")), ("large", t("dock.height_large"))],
             self._settings.get_string("dock-height"),
             self._on_height,
         )
         prop_group.add_row(
-            make_row("Altura", "Botões e texto acompanham", self._height_seg)
+            make_row(t("dock.height"), t("dock.height_desc"), self._height_seg)
         )
 
         self._min_w_slider = SliderRow(
-            "Largura mínima",
-            "Ela cresce sozinha quando o status precisa",
+            t("dock.min_width"),
+            t("dock.min_width_desc"),
             300,
             480,
             10,
@@ -107,8 +107,8 @@ class DockPage(Gtk.Box):
         prop_group.add_row(self._min_w_slider.widget)
 
         self._opacity_slider = SliderRow(
-            "Opacidade do vidro",
-            "Mais opaca lê melhor sobre fundos claros",
+            t("dock.opacity"),
+            t("dock.opacity_desc"),
             30,
             95,
             1,
@@ -124,12 +124,12 @@ class DockPage(Gtk.Box):
         )
         prop_group.add_row(
             make_row(
-                "Atalho completo nos botões",
-                "Mostra ⌃❖↵ em vez de só ↵ (a dock fica mais larga)",
+                t("dock.full_hints"),
+                t("dock.full_hints_desc"),
                 self._hints_sw,
             )
         )
-        self.append(make_section("Proporções", prop_group))
+        self.append(make_section(t("dock.proportions"), prop_group))
 
         self._rebuild_items()
         self._rebuild_preview()
@@ -152,7 +152,7 @@ class DockPage(Gtk.Box):
         self._settings.set_strv("dock-order", order)
         self._rebuild_items()
         self._rebuild_preview()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _toggle_item(self, item_id: str, visible: bool) -> None:
         hidden = self._hidden()
@@ -162,7 +162,7 @@ class DockPage(Gtk.Box):
             hidden.add(item_id)
         self._settings.set_strv("dock-hidden", sorted(hidden))
         self._rebuild_preview()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _move_item(self, item_id: str, delta: int) -> None:
         order = self._order()
@@ -188,21 +188,21 @@ class DockPage(Gtk.Box):
 
     def _rebuild_items(self) -> None:
         self._items_group.clear_rows()
-        t = self._tok()
+        tok = self._tok()
         order = self._order()
         hidden = self._hidden()
 
         for item_id in order:
-            name, desc = DOCK_META[item_id]
+            name, desc = (t(key) for key in DOCK_META[item_id])
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             row.add_css_class("ponto-row")
             row.add_css_class("compact")
             row.set_valign(Gtk.Align.CENTER)
 
-            handle = Gtk.Button(child=make_svg_image("bars", t["text3"], 12))
+            handle = Gtk.Button(child=make_svg_image("bars", tok["text3"], 12))
             handle.add_css_class("ponto-icon-btn")
             handle.set_size_request(24, 32)
-            handle.set_tooltip_text(f"Arrastar ou Alt+↑/↓ para reordenar {name}")
+            handle.set_tooltip_text(t("dock.reorder_tip", name=name))
             handle.set_valign(Gtk.Align.CENTER)
 
             # Drag source on handle
@@ -266,7 +266,7 @@ class DockPage(Gtk.Box):
     def _rebuild_preview(self) -> None:
         while (child := self._preview_dock.get_first_child()) is not None:
             self._preview_dock.remove(child)
-        t = self._tok()
+        tok = self._tok()
         height_key = self._settings.get_string("dock-height")
         dock_h = HEIGHT_PX.get(height_key, 44)
         min_w = self._settings.get_int("dock-min-width")
@@ -292,26 +292,26 @@ class DockPage(Gtk.Box):
                 sep.set_margin_start(1)
                 sep.set_margin_end(1)
                 self._preview_dock.append(sep)
-            widget = self._make_preview_item(item_id, t, btn_h, asst_h, icon_s, full)
+            widget = self._make_preview_item(item_id, tok, btn_h, asst_h, icon_s, full)
             self._preview_dock.append(widget)
             added += 1
 
     def _make_preview_item(
-        self, item_id: str, t: dict[str, str], btn_h: int, asst_h: int, icon_s: int, full: bool
+        self, item_id: str, tok: dict[str, str], btn_h: int, asst_h: int, icon_s: int, full: bool
     ) -> Gtk.Widget:
         if item_id == "grip":
             box = Gtk.Box()
             box.set_size_request(18, btn_h)
             box.set_valign(Gtk.Align.CENTER)
             box.set_halign(Gtk.Align.CENTER)
-            box.append(make_svg_image("grip", t["text3"], icon_s))
+            box.append(make_svg_image("grip", tok["text3"], icon_s))
             return box
         if item_id == "assistant":
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
             box.add_css_class("ponto-preview-asst")
             box.set_size_request(-1, asst_h)
             box.set_valign(Gtk.Align.CENTER)
-            box.append(make_svg_image("sparkle", t["accent"], 13))
+            box.append(make_svg_image("sparkle", tok["accent"], 13))
             box.append(Gtk.Label(label="Mixed"))
             return box
         if item_id == "status":
@@ -321,7 +321,7 @@ class DockPage(Gtk.Box):
             box.set_margin_start(6)
             box.set_margin_end(8)
             box.append(make_dot("amber", halo=True))
-            lbl = Gtk.Label(label="Ouvindo")
+            lbl = Gtk.Label(label=t("panel.status_listening"))
             lbl.add_css_class("ponto-engine-title")
             box.append(lbl)
             return box
@@ -331,7 +331,7 @@ class DockPage(Gtk.Box):
             box.set_size_request(btn_h, btn_h)
             box.set_hexpand(False)
             box.set_valign(Gtk.Align.CENTER)
-            img = make_svg_image("target" if item_id == "gaze" else "eye-off", t["text2"], icon_s)
+            img = make_svg_image("target" if item_id == "gaze" else "eye-off", tok["text2"], icon_s)
             box.set_center_widget(img)
             return box
         if item_id in ("ask", "listen"):
@@ -340,7 +340,7 @@ class DockPage(Gtk.Box):
             box.set_size_request(-1, btn_h)
             box.set_hexpand(False)
             box.set_valign(Gtk.Align.CENTER)
-            box.append(make_svg_image("chat" if item_id == "ask" else "mic", t["text2"], 13))
+            box.append(make_svg_image("chat" if item_id == "ask" else "mic", tok["text2"], 13))
             txt = ("⌃❖↵" if full else "↵") if item_id == "ask" else ("⌃❖L" if full else "L")
             box.append(Gtk.Label(label=txt))
             return box
@@ -349,28 +349,28 @@ class DockPage(Gtk.Box):
         box.set_size_request(btn_h, btn_h)
         box.set_hexpand(False)
         box.set_valign(Gtk.Align.CENTER)
-        box.set_center_widget(make_svg_image("gear", t["text2"], icon_s))
+        box.set_center_widget(make_svg_image("gear", tok["text2"], icon_s))
         return box
 
     def _on_height(self, val: str) -> None:
         self._settings.set_string("dock-height", val)
         self._rebuild_preview()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _on_min_width(self, val: float) -> None:
         self._settings.set_int("dock-min-width", int(val))
         self._rebuild_preview()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _on_opacity(self, val: float) -> None:
         self._settings.set_int("dock-opacity", int(val))
         self._rebuild_preview()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _on_full_hints(self, on: bool) -> None:
         self._settings.set_boolean("dock-full-hints", on)
         self._rebuild_preview()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def on_theme_changed(self) -> None:
         self._rebuild_items()

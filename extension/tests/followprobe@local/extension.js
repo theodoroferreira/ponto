@@ -146,6 +146,25 @@ export default class Probe extends Extension {
         hear('Já no RabbitMQ o roteamento por exchanges');
         log(`auto advances on reading next: current=${panel._current.id}`);
 
+        // Changing the interface language only changes the texts.
+        await this._wait(1500);
+        settings.set_string('language', 'en');
+        panel.setState({...panel._state, error: {text: 'no API key for Claude',
+            code: 'error.missing_key', params: {provider: 'Claude'}}});
+        const texts = () => [panel._cardTitle.text, panel._status.text, panel._toastLabel.text,
+            panel._menuRows[0].desc.text, panel._gearButton.accessible_name].join(' | ');
+        const place = () => JSON.stringify([panel._current.id, panel._answers.length, panel._counter.text,
+            panel._answers[0].label.text, adj.value, panel._geometry(), panel._dockRect?.y]);
+        await this._wait(500);
+        log(`english: ${texts()}`);
+        const before = place();
+        settings.set_string('language', 'pt_BR');
+        await this._wait(500);
+        log(`portuguese: ${texts()}`);
+        log(`language change: kept=${place() === before}`);
+        settings.set_string('language', 'xx');
+        panel.setState({...panel._state, error: null});
+
         panel.startAnswer(1002, 'ask');
         log(`new answer: pos=${panel._follower.pos} current=${panel._current.id}`);
         hear('qualquer coisa');

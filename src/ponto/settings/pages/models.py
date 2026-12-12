@@ -1,4 +1,4 @@
-"""Page 1: Modelos e chaves (who answers, API keys, models & transcription path)."""
+"""Page 1: Models & keys (who answers, API keys, models & transcription path)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from ...config import ConfigError
+from ...i18n import localize, message_of, t
 from ...providers import PROVIDERS, get_provider, provider_of, reads_images
 from ...store import ApiKey, load_keys, mask_key, save_keys, set_config_value, slugify_assistant_id
 from ..modelsapi import list_models
@@ -51,9 +52,8 @@ class ModelsPage(Gtk.Box):
 
         self.append(
             make_page_header(
-                "Modelos e chaves",
-                "Escolha quem responde e qual chave de API usar. Cada provedor tem as próprias chaves "
-                "e recebe o print, a conversa e a pauta quando está em uso.",
+                t("nav.models"),
+                t("models.intro"),
             )
         )
 
@@ -94,15 +94,14 @@ class ModelsPage(Gtk.Box):
             card.connect("clicked", lambda _b, pid=p.id: self._choose_provider(pid))
             self._cards[p.id] = (card, logo, tag_slot, s_lbl)
             grid.append(card)
-        self.append(make_section("Quem responde", grid))
+        self.append(make_section(t("models.who_answers"), grid))
 
         # ---- API keys of the shown provider
         self._keys_group = GroupBox()
         self._keys_section = make_section(
-            "Chaves",
+            t("keys.title"),
             self._keys_group,
-            footnote="As chaves ficam só neste computador e nunca vão para logs. "
-            "A troca vale na próxima pergunta, sem reiniciar o motor.",
+            footnote=t("keys.note"),
         )
         self.append(self._keys_section)
 
@@ -116,16 +115,16 @@ class ModelsPage(Gtk.Box):
             self._auto_options(), cfg.auto_model, self._on_auto_model, mono=True
         )
         answer_group.add_row(
-            make_row("Respostas pedidas", "Print + perguntar (⌃❖↵)", self._answer_dd)
+            make_row(t("models.ask"), t("models.ask_desc"), self._answer_dd)
         )
         answer_group.add_row(
             make_row(
-                "Respostas automáticas e resumo",
-                "Rápido e barato: roda a cada fala",
+                t("models.auto"),
+                t("models.auto_desc"),
                 self._auto_dd,
             )
         )
-        self.append(make_section("Modelos de resposta", answer_group))
+        self.append(make_section(t("models.answers"), answer_group))
 
         # ---- Transcription (Gemini only)
         transcribe_group = GroupBox()
@@ -139,21 +138,20 @@ class ModelsPage(Gtk.Box):
             mono=True,
         )
         transcribe_group.add_row(
-            make_row("Transcrição", "Microfone e áudio do desktop", self._transcribe_dd)
+            make_row(t("models.transcription"), t("models.transcription_desc"), self._transcribe_dd)
         )
         transcribe_group.add_row(
             make_row(
-                "Caminho da transcrição",
-                "Como o áudio chega ao modelo",
+                t("models.transcription_path"),
+                t("models.transcription_path_desc"),
                 self._path_seg,
             )
         )
         self.append(
             make_section(
-                "Transcrição do Gemini",
+                t("models.gemini_transcription"),
                 transcribe_group,
-                footnote="Ouvir a conversa usa sempre o Gemini. Mantenha uma chave dele mesmo "
-                "quando outro provedor responde.",
+                footnote=t("models.gemini_transcription_note"),
             )
         )
 
@@ -222,11 +220,11 @@ class ModelsPage(Gtk.Box):
             while (child := tag_slot.get_first_child()) is not None:
                 tag_slot.remove(child)
             if not self._has_key(p.id):
-                tag_slot.append(make_badge("Sem chave", "muted"))
+                tag_slot.append(make_badge(t("models.no_key_badge"), "muted"))
             elif active:
-                tag_slot.append(make_badge("Ativo", "accent"))
+                tag_slot.append(make_badge(t("models.active_badge"), "accent"))
             card.set_tooltip_text(
-                f"{p.name} responde agora" if active else f"Responder com {p.name}"
+                t("models.answers_now" if active else "models.answer_with", provider=p.name)
             )
 
     def _choose_provider(self, provider: str) -> None:
@@ -239,7 +237,7 @@ class ModelsPage(Gtk.Box):
         if key is None:
             self._open_add_dialog()
         elif key.status == "error" and provider != provider_of(self._ctx.cfg.answer_model):
-            self._ctx.flash_status("O último teste desta chave falhou: teste de novo ou adicione outra")
+            self._ctx.flash_status(t("keys.last_test_failed"))
 
     def _use_provider(self, provider: str) -> None:
         cfg = self._ctx.cfg
@@ -253,13 +251,13 @@ class ModelsPage(Gtk.Box):
             set_config_value(self._ctx.config_path, "answer_model", answer)
             self._ctx.cfg = set_config_value(self._ctx.config_path, "auto_model", auto)
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
             return
         self._ctx.engine.reload()
         self._refresh_model_dropdowns()
         self._refresh_cards()
         self._ctx.notify_answer_model_changed(answer)
-        self._ctx.flash_status(f"{p.name} responde a partir de agora")
+        self._ctx.flash_status(t("models.answers_from_now", provider=p.name))
 
     # ---- keys --------------------------------------------------------------
 
@@ -267,7 +265,7 @@ class ModelsPage(Gtk.Box):
         try:
             self._keys = load_keys(self._ctx.config_dir, import_env=True)
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
             self._keys = []
         self._rebuild_keys()
 
@@ -278,15 +276,15 @@ class ModelsPage(Gtk.Box):
         self._refresh_cards()
         self._keys_group.clear_rows()
         self._icons_to_retheme.clear()
-        t = self._tok()
+        tok = self._tok()
         p = get_provider(self._shown)
-        self._keys_section.get_first_child().set_label(f"Chaves do {p.name}".upper())
+        self._keys_section.get_first_child().set_label(t("keys.title_of", provider=p.name).upper())
 
         keys = self._shown_keys()
         if not keys:
             empty = make_row(
-                "Nenhuma chave cadastrada",
-                f"Crie uma chave em {p.console} e adicione aqui para o {p.name} responder.",
+                t("keys.none"),
+                t("keys.none_desc", console=p.console, provider=p.name),
             )
             self._keys_group.add_row(empty)
         for k in keys:
@@ -294,17 +292,17 @@ class ModelsPage(Gtk.Box):
 
         add_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         add_box.set_valign(Gtk.Align.CENTER)
-        plus_img = make_svg_image("plus", t["accent"], 16)
+        plus_img = make_svg_image("plus", tok["accent"], 16)
         self._icons_to_retheme.append((plus_img, "plus", "accent"))
         add_box.append(plus_img)
-        add_box.append(Gtk.Label(label="Adicionar chave", xalign=0.0))
+        add_box.append(Gtk.Label(label=t("keys.add"), xalign=0.0))
         add_btn = Gtk.Button(child=add_box)
         add_btn.add_css_class("ponto-add-row")
         add_btn.connect("clicked", lambda _b: self._open_add_dialog())
         self._keys_group.add_row(add_btn)
 
     def _build_key_row(self, key: ApiKey) -> Gtk.Box:
-        t = self._tok()
+        tok = self._tok()
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         row.add_css_class("ponto-row")
         row.set_valign(Gtk.Align.CENTER)
@@ -319,7 +317,7 @@ class ModelsPage(Gtk.Box):
             dot.set_valign(Gtk.Align.CENTER)
             radio.set_child(dot)
         radio.set_valign(Gtk.Align.CENTER)
-        radio.set_tooltip_text(f"Usar a chave {key.name}")
+        radio.set_tooltip_text(t("keys.use", name=key.name))
         radio.connect("clicked", lambda _b, kid=key.id: self._select_key(kid))
         row.append(radio)
 
@@ -331,7 +329,7 @@ class ModelsPage(Gtk.Box):
         name_lbl.add_css_class("ponto-row-title")
         top.append(name_lbl)
         if key.active:
-            top.append(make_badge("Em uso", "accent"))
+            top.append(make_badge(t("keys.in_use"), "accent"))
         info.append(top)
 
         masked = Gtk.Label(label=mask_key(key.key), xalign=0.0)
@@ -345,34 +343,34 @@ class ModelsPage(Gtk.Box):
         status_box.set_valign(Gtk.Align.CENTER)
         if key.id in self._testing_ids:
             status_box.append(make_dot("amber", small=True))
-            slbl = Gtk.Label(label="Testando…")
+            slbl = Gtk.Label(label=t("keys.testing"))
             slbl.add_css_class("ponto-status-amber")
         elif key.status == "ok":
             status_box.append(make_dot("green", small=True))
-            slbl = Gtk.Label(label="Válida")
+            slbl = Gtk.Label(label=t("keys.valid"))
             slbl.add_css_class("ponto-status-green")
         elif key.status == "error":
             status_box.append(make_dot("red", small=True))
-            slbl = Gtk.Label(label="Recusada")
+            slbl = Gtk.Label(label=t("keys.refused"))
             slbl.add_css_class("ponto-status-red")
         else:
             status_box.append(make_dot("gray", small=True))
-            slbl = Gtk.Label(label="Não testada")
+            slbl = Gtk.Label(label=t("keys.untested"))
             slbl.add_css_class("ponto-status-muted")
         status_box.append(slbl)
         row.append(status_box)
 
-        test_btn = make_button("Testar", lambda kid=key.id: self._test_key(kid), small=False)
+        test_btn = make_button(t("keys.test"), lambda kid=key.id: self._test_key(kid), small=False)
         test_btn.set_sensitive(key.id not in self._testing_ids)
         row.append(test_btn)
 
         # More menu (rename / delete)
-        dots_img = make_svg_image("dots", t["text2"], 16)
+        dots_img = make_svg_image("dots", tok["text2"], 16)
         self._icons_to_retheme.append((dots_img, "dots", "text2"))
         more_btn = Gtk.MenuButton(child=dots_img)
         more_btn.add_css_class("ponto-icon-btn")
         more_btn.set_valign(Gtk.Align.CENTER)
-        more_btn.set_tooltip_text(f"Mais ações para {key.name}")
+        more_btn.set_tooltip_text(t("keys.more", name=key.name))
 
         pop = Gtk.Popover()
         pop_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -389,9 +387,9 @@ class ModelsPage(Gtk.Box):
             b.connect("clicked", lambda _w: (pop.popdown(), cb()))
             return b
 
-        pop_box.append(_make_pop_item("Renomear", lambda kid=key.id: self._open_rename_dialog(kid)))
+        pop_box.append(_make_pop_item(t("action.rename"), lambda kid=key.id: self._open_rename_dialog(kid)))
         pop_box.append(
-            _make_pop_item("Excluir", lambda kid=key.id: self._delete_key(kid), danger=True)
+            _make_pop_item(t("action.delete"), lambda kid=key.id: self._delete_key(kid), danger=True)
         )
         pop.set_child(pop_box)
         more_btn.set_popover(pop)
@@ -401,7 +399,7 @@ class ModelsPage(Gtk.Box):
     def _persist_keys(self) -> None:
         save_keys(self._ctx.config_dir, self._keys)
         self._ctx.engine.reload()
-        self._ctx.flash_status("Alterações aplicadas na hora")
+        self._ctx.flash_status(t("status.applied"))
 
     def _select_key(self, kid: str) -> None:
         changed = False
@@ -429,6 +427,9 @@ class ModelsPage(Gtk.Box):
         threading.Thread(target=worker, name="ponto-key-test", daemon=True).start()
 
     def _on_test_done(self, kid: str, res) -> bool:
+        page = self._ctx.window.models_page
+        if page is not self:  # rebuilt in another language; this one's key list is stale
+            return page._on_test_done(kid, res)
         self._testing_ids.discard(kid)
         target = next((k for k in self._keys if k.id == kid), None)
         if target is not None:
@@ -438,9 +439,9 @@ class ModelsPage(Gtk.Box):
         if res.ok and res.models and target is not None:
             self._discovered[target.provider] = res.models
             self._refresh_model_dropdowns()
-            self._ctx.flash_status(f"Chave válida · {len(res.models)} modelos encontrados")
+            self._ctx.flash_status(t("keys.test_ok", n=len(res.models)))
         elif not res.ok:
-            self._ctx.flash_status(res.error or "Chave recusada")
+            self._ctx.flash_status(res.error or t("keys.test_refused"))
         if kid == self._switch_when_valid:
             self._switch_when_valid = ""
             if res.ok and target is not None:
@@ -451,13 +452,13 @@ class ModelsPage(Gtk.Box):
     def _open_add_dialog(self) -> None:
         p = get_provider(self._shown)
         dialog = Adw.AlertDialog(
-            heading=f"Adicionar chave do {p.name}",
-            body="A chave fica salva apenas neste computador (permissão 0600).",
+            heading=t("keys.add_heading", provider=p.name),
+            body=t("keys.add_body"),
         )
         form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         form.set_size_request(360, -1)
 
-        name_entry = Gtk.Entry(placeholder_text="Nome (ex.: Pessoal, Trabalho)")
+        name_entry = Gtk.Entry(placeholder_text=t("keys.name_hint"))
         name_entry.add_css_class("ponto-entry")
         key_entry = Gtk.PasswordEntry()
         key_entry.set_property("placeholder-text", p.key_hint)
@@ -466,8 +467,8 @@ class ModelsPage(Gtk.Box):
         form.append(key_entry)
         dialog.set_extra_child(form)
 
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("add", "Adicionar")
+        dialog.add_response("cancel", t("action.cancel"))
+        dialog.add_response("add", t("action.add"))
         dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_default_response("add")
 
@@ -477,7 +478,9 @@ class ModelsPage(Gtk.Box):
             secret = key_entry.get_text().strip()
             if not secret:
                 return
-            name = name_entry.get_text().strip() or f"Chave {len(self._shown_keys()) + 1}"
+            name = name_entry.get_text().strip() or t(
+                "keys.default_name", n=len(self._shown_keys()) + 1
+            )
             kid = slugify_assistant_id(name, {k.id for k in self._keys})
             old = self._active_key(p.id)
             needed = old is None or old.status == "error"
@@ -500,12 +503,12 @@ class ModelsPage(Gtk.Box):
         target = next((k for k in self._keys if k.id == kid), None)
         if target is None:
             return
-        dialog = Adw.AlertDialog(heading="Renomear chave")
+        dialog = Adw.AlertDialog(heading=t("keys.rename_heading"))
         entry = Gtk.Entry(text=target.name)
         entry.add_css_class("ponto-entry")
         dialog.set_extra_child(entry)
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("save", "Salvar")
+        dialog.add_response("cancel", t("action.cancel"))
+        dialog.add_response("save", t("action.save"))
         dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_default_response("save")
 
@@ -539,9 +542,9 @@ class ModelsPage(Gtk.Box):
         try:
             self._ctx.cfg = set_config_value(self._ctx.config_path, key, value)
             self._ctx.engine.reload()
-            self._ctx.flash_status("Alterações aplicadas na hora")
+            self._ctx.flash_status(t("status.applied"))
         except ConfigError as exc:
-            self._ctx.flash_status(str(exc))
+            self._ctx.flash_status(localize(message_of(exc)))
 
     def _on_answer_model(self, model: str) -> None:
         self._save_cfg("answer_model", model)

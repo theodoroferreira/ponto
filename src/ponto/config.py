@@ -89,5 +89,5 @@ def load_resume(path: Path) -> str:
 def api_key(env: Mapping[str, str] = os.environ) -> str:
     key = env.get("GEMINI_API_KEY", "").strip()
     if not key:
-        raise ConfigError("GEMINI_API_KEY ausente")
+        raise ConfigError("GEMINI_API_KEY is missing")
     return key

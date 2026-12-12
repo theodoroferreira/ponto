@@ -3,79 +3,79 @@
   <schema id="org.gnome.shell.extensions.ponto" path="/org/gnome/shell/extensions/ponto/">
     <key name="ask-screenshot" type="as">
       <default><![CDATA[['<Control><Super>Return']]]></default>
-      <summary>Print do monitor principal + perguntar</summary>
+      <summary>Screenshot of the primary monitor + ask</summary>
     </key>
     <key name="ask-context" type="as">
       <default><![CDATA[['<Control><Super><Shift>Return']]]></default>
-      <summary>Perguntar sem novo print</summary>
+      <summary>Ask without a new screenshot</summary>
     </key>
     <key name="toggle-listen" type="as">
       <default><![CDATA[['<Control><Super>l']]]></default>
-      <summary>Ligar/desligar escuta</summary>
+      <summary>Turn listening on/off</summary>
     </key>
     <key name="toggle-mic" type="as">
       <default><![CDATA[['<Control><Super><Shift>l']]]></default>
-      <summary>Mutar/desmutar microfone</summary>
+      <summary>Mute/unmute the microphone</summary>
     </key>
     <key name="toggle-panel" type="as">
       <default><![CDATA[['<Control><Super>b']]]></default>
-      <summary>Esconder/mostrar painel</summary>
+      <summary>Hide/show the panel</summary>
     </key>
     <key name="scroll-up" type="as">
       <default><![CDATA[['<Control><Super>Up']]]></default>
-      <summary>Rolar resposta para cima</summary>
+      <summary>Scroll the answer up</summary>
     </key>
     <key name="scroll-down" type="as">
       <default><![CDATA[['<Control><Super>Down']]]></default>
-      <summary>Rolar resposta para baixo</summary>
+      <summary>Scroll the answer down</summary>
     </key>
     <key name="answer-prev" type="as">
       <default><![CDATA[['<Control><Super>Left']]]></default>
-      <summary>Resposta anterior</summary>
+      <summary>Previous answer</summary>
     </key>
     <key name="answer-next" type="as">
       <default><![CDATA[['<Control><Super>Right']]]></default>
-      <summary>Próxima resposta</summary>
+      <summary>Next answer</summary>
     </key>
     <key name="opacity-up" type="as">
       <default><![CDATA[['<Control><Super>equal']]]></default>
-      <summary>Aumentar opacidade</summary>
+      <summary>Increase opacity</summary>
     </key>
     <key name="opacity-down" type="as">
       <default><![CDATA[['<Control><Super>minus']]]></default>
-      <summary>Reduzir opacidade</summary>
+      <summary>Decrease opacity</summary>
     </key>
     <key name="move-up" type="as">
       <default><![CDATA[['<Control><Super><Shift>Up']]]></default>
-      <summary>Mover painel para cima (comprime na borda)</summary>
+      <summary>Move the panel up (compresses at the edge)</summary>
     </key>
     <key name="move-down" type="as">
       <default><![CDATA[['<Control><Super><Shift>Down']]]></default>
-      <summary>Mover painel para baixo (comprime na borda)</summary>
+      <summary>Move the panel down (compresses at the edge)</summary>
     </key>
     <key name="move-left" type="as">
       <default><![CDATA[['<Control><Super><Shift>Left']]]></default>
-      <summary>Mover painel para a esquerda (comprime na borda)</summary>
+      <summary>Move the panel left (compresses at the edge)</summary>
     </key>
     <key name="move-right" type="as">
       <default><![CDATA[['<Control><Super><Shift>Right']]]></default>
-      <summary>Mover painel para a direita (comprime na borda)</summary>
+      <summary>Move the panel right (compresses at the edge)</summary>
     </key>
     <key name="cancel-answer" type="as">
       <default><![CDATA[['<Control><Super>BackSpace']]]></default>
-      <summary>Cancelar resposta atual</summary>
+      <summary>Cancel the current answer</summary>
     </key>
     <key name="new-session" type="as">
       <default><![CDATA[['<Control><Super><Shift>n']]]></default>
-      <summary>Nova sessão (limpa contexto)</summary>
+      <summary>New session (clears the context)</summary>
     </key>
     <key name="next-assistant" type="as">
       <default><![CDATA[['<Control><Super>a']]]></default>
-      <summary>Alternar assistente (Default / Tech Candidate / LeetCode)</summary>
+      <summary>Next assistant (Default / Tech Candidate / LeetCode)</summary>
     </key>
     <key name="toggle-gaze" type="as">
       <default><![CDATA[['<Control><Super>g']]]></default>
-      <summary>Ligar/desligar: o painel segue o olhar</summary>
+      <summary>Turn eye tracking on/off: the panel follows your gaze</summary>
     </key>
     <key name="theme" type="s">
       <choices>
@@ -84,20 +84,24 @@
         <choice value="light"/>
       </choices>
       <default>'auto'</default>
-      <summary>Vidro escuro, claro ou seguindo o estilo do sistema (auto)</summary>
+      <summary>Dark or light glass, or follow the system style (auto)</summary>
+    </key>
+    <key name="language" type="s">
+      <default>'auto'</default>
+      <summary>Interface language: a file name in locales/ (en, pt_BR…) or the system's (auto)</summary>
     </key>
     <key name="opacity" type="i">
       <range min="30" max="100"/>
       <default>90</default>
-      <summary>Legado: convertido uma vez para dock-opacity e card-opacity</summary>
+      <summary>Legacy: converted once to dock-opacity and card-opacity</summary>
     </key>
     <key name="dock-order" type="as">
       <default><![CDATA[['grip', 'assistant', 'status', 'gaze', 'capture', 'ask', 'listen', 'gear']]]></default>
-      <summary>Ordem dos itens na dock</summary>
+      <summary>Order of the items on the dock</summary>
     </key>
     <key name="dock-hidden" type="as">
       <default><![CDATA[[]]]></default>
-      <summary>Itens escondidos na dock</summary>
+      <summary>Hidden dock items</summary>
     </key>
     <key name="dock-height" type="s">
       <choices>
@@ -106,39 +110,39 @@
         <choice value="large"/>
       </choices>
       <default>'standard'</default>
-      <summary>Altura da dock (compact 36, standard 44, large 52)</summary>
+      <summary>Dock height (compact 36, standard 44, large 52)</summary>
     </key>
     <key name="dock-min-width" type="i">
       <range min="300" max="480"/>
       <default>360</default>
-      <summary>Largura mínima da dock (px)</summary>
+      <summary>Minimum dock width (px)</summary>
     </key>
     <key name="dock-opacity" type="i">
       <range min="30" max="95"/>
       <default>66</default>
-      <summary>Opacidade do vidro da dock (%)</summary>
+      <summary>Dock glass opacity (%)</summary>
     </key>
     <key name="card-opacity" type="i">
       <range min="40" max="100"/>
       <default>82</default>
-      <summary>Opacidade do vidro do card (%)</summary>
+      <summary>Card glass opacity (%)</summary>
     </key>
     <key name="dock-full-hints" type="b">
       <default>false</default>
-      <summary>Mostrar atalho completo nos botões da dock</summary>
+      <summary>Show the full shortcut on the dock buttons</summary>
     </key>
     <key name="scroll-pointer" type="b">
       <default>true</default>
-      <summary>Rolar o card com mouse e touchpad</summary>
+      <summary>Scroll the card with the mouse and touchpad</summary>
     </key>
     <key name="follow-speech" type="b">
       <default>true</default>
-      <summary>Rolar o card conforme você lê em voz alta</summary>
+      <summary>Scroll the card as you read aloud</summary>
     </key>
     <key name="reading-line" type="i">
       <range min="10" max="60"/>
       <default>33</default>
-      <summary>Altura da linha de leitura na rolagem pela fala (% da área de texto)</summary>
+      <summary>Height of the reading line for voice scrolling (% of the text area)</summary>
     </key>
     <key name="follow-smoothness" type="s">
       <choices>
@@ -147,19 +151,19 @@
         <choice value="fast"/>
       </choices>
       <default>'normal'</default>
-      <summary>Reação da rolagem pela fala (smooth, normal, fast)</summary>
+      <summary>Responsiveness of voice scrolling (smooth, normal, fast)</summary>
     </key>
     <key name="follow-pause" type="b">
       <default>true</default>
-      <summary>Rolar à mão para a rolagem pela fala até a próxima resposta</summary>
+      <summary>Scrolling by hand stops voice scrolling until the next answer</summary>
     </key>
     <key name="card-more" type="b">
       <default>true</default>
-      <summary>Mostrar botão "mais abaixo" no card</summary>
+      <summary>Show the "more below" button on the card</summary>
     </key>
     <key name="card-fade" type="b">
       <default>true</default>
-      <summary>Esmaecer o fim do texto no card</summary>
+      <summary>Fade the end of the text on the card</summary>
     </key>
     <key name="card-width" type="s">
       <choices>
@@ -168,22 +172,22 @@
         <choice value="assistant"/>
       </choices>
       <default>'assistant'</default>
-      <summary>Largura do card (narrow, wide ou por assistente)</summary>
+      <summary>Card width (narrow, wide or per assistant)</summary>
     </key>
     <key name="card-font" type="i">
       <range min="12" max="22"/>
       <default>15</default>
-      <summary>Tamanho do texto no card largo (px; estreito +2)</summary>
+      <summary>Text size on the wide card (px; narrow +2)</summary>
     </key>
     <key name="gaze-margin" type="i">
       <range min="0" max="200"/>
       <default>60</default>
-      <summary>Margem ao redor da dock antes de seguir o olhar (px)</summary>
+      <summary>Margin around the dock before it follows the gaze (px)</summary>
     </key>
     <key name="gaze-dwell" type="d">
       <range min="0.0" max="2.0"/>
       <default>0.5</default>
-      <summary>Tempo com o olhar fora da margem antes de mover a dock (s)</summary>
+      <summary>Time the gaze stays outside the margin before the dock moves (s)</summary>
     </key>
     <key name="gaze-glide" type="s">
       <choices>
@@ -192,44 +196,44 @@
         <choice value="jump"/>
       </choices>
       <default>'normal'</default>
-      <summary>Deslocamento da dock ao seguir o olhar (soft, normal, jump)</summary>
+      <summary>How the dock moves when following the gaze (soft, normal, jump)</summary>
     </key>
     <key name="gaze-point-time" type="d">
       <range min="1.0" max="4.0"/>
       <default>2.0</default>
-      <summary>Tempo em cada ponto na calibração do olhar (s)</summary>
+      <summary>Time on each point when calibrating the gaze (s)</summary>
     </key>
     <key name="gaze-autostart" type="b">
       <default>false</default>
-      <summary>Ligar seguir o olhar junto com o motor</summary>
+      <summary>Start eye tracking with the engine</summary>
     </key>
     <key name="gaze-stop-on-move" type="b">
       <default>true</default>
-      <summary>Desligar seguir o olhar ao mover a dock à mão</summary>
+      <summary>Turn eye tracking off when the dock is moved by hand</summary>
     </key>
     <key name="gaze-pause-hidden" type="b">
       <default>true</default>
-      <summary>Pausar a câmera com o painel escondido</summary>
+      <summary>Pause the camera while the panel is hidden</summary>
     </key>
     <key name="gaze-warnings" type="b">
       <default>true</default>
-      <summary>Mostrar avisos da câmera na dock</summary>
+      <summary>Show camera warnings on the dock</summary>
     </key>
     <key name="panel-x" type="i">
       <default>-1</default>
-      <summary>Posição horizontal do painel no monitor principal (px, -1 = centro)</summary>
+      <summary>Horizontal position of the panel on the primary monitor (px, -1 = center)</summary>
     </key>
     <key name="panel-y" type="i">
       <default>-1</default>
-      <summary>Posição vertical do painel no monitor principal (px, -1 = topo)</summary>
+      <summary>Vertical position of the panel on the primary monitor (px, -1 = top)</summary>
     </key>
     <key name="panel-width" type="i">
       <default>-1</default>
-      <summary>Não usada: a largura do painel é fixa (360 px, a dock no mínimo)</summary>
+      <summary>Not used: the panel width is fixed (360 px, at least the dock)</summary>
     </key>
     <key name="panel-height" type="i">
       <default>-1</default>
-      <summary>Altura máxima do painel (px, -1 = padrão)</summary>
+      <summary>Maximum panel height (px, -1 = default)</summary>
     </key>
   </schema>
 </schemalist>

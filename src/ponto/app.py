@@ -16,6 +16,7 @@ from .answer import answer_ask, answer_auto, summarize
 from .audio import AudioSource
 from .config import ASSISTANT_ALIASES, Config
 from .context import SessionContext
+from .i18n import Message, message_of, msg, to_wire
 from .llm import LLM, FinalError, RouterLLM
 from .store import Assistant, builtin_assistants
 from .transcribe import Speaker, Transcriber, Utterance, is_echo
@@ -27,8 +28,8 @@ log = logging.getLogger(__name__)
 
 ERROR_MAX = 80
 SPEECH_WORDS = 30  # the panel only needs the last few
-NO_KEY_ERROR = "sem chave de API"
-NO_TRANSCRIBE_KEY_ERROR = "ouvir precisa da chave do Gemini"
+NO_KEY_ERROR = msg("error.no_key")
+NO_TRANSCRIBE_KEY_ERROR = msg("error.listen_needs_gemini")
 UI_ACTIONS = frozenset({"gaze-toggle", "calibrate"})
 
 
@@ -60,7 +61,10 @@ def _number(value: object) -> float | None:
 
 
 def _short(exc: BaseException) -> str:
-    text = f"{type(exc).__name__}: {exc}".replace("\n", " ")
+    text = message_of(exc)
+    if isinstance(text, Message):
+        return text
+    text = f"{type(exc).__name__}: {text}".replace("\n", " ")
     return text if len(text) <= ERROR_MAX else text[: ERROR_MAX - 1] + "…"
 
 
@@ -150,12 +154,12 @@ class Engine:
             "listening": self._listening,
             "mic": self._mic,
             "busy": self._busy,
-            "error": error,
+            **to_wire("error", error),
             "assistant": self._assistant,
             "assistants": [a.public_dict() for a in self._assistants],
             "panel": self._panel_connected,
             "gaze": self._tracker.status if self._tracker else "off",
-            "gaze_detail": self._tracker.detail if self._tracker else None,
+            **to_wire("gaze_detail", self._tracker.detail if self._tracker else None),
         }
 
     def idle(self) -> bool:
@@ -386,7 +390,7 @@ class Engine:
                     raise
                 except FinalError as exc:
                     log.warning("answer not possible: %s", _short(exc))
-                    await self._set_error("llm", str(exc))
+                    await self._set_error("llm", message_of(exc))
                     break
                 except Exception as exc:
                     log.warning("answer attempt %d failed: %s", attempt + 1, _short(exc))

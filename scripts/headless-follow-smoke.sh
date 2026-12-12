@@ -16,6 +16,7 @@ ENGINE_LOG=$(mktemp -t ponto-follow-engine.XXXXXX)
 
 rm -rf "$EXT/ponto@local" "$EXT/followprobe@local"
 cp -r "$REPO/extension/ponto@local" "$EXT/ponto@local"
+cp -r "$REPO/src/ponto/locales" "$EXT/ponto@local/locales"
 glib-compile-schemas "$EXT/ponto@local/schemas"
 cp -r "$REPO/extension/tests/followprobe@local" "$EXT/followprobe@local"
 
@@ -25,7 +26,7 @@ ENGINE=$!
 sleep 2
 export SMOKE_LOG=$LOG
 dbus-run-session -- bash -c '
-  export GSETTINGS_BACKEND=memory
+  export GSETTINGS_BACKEND=memory LANGUAGE=en
   gnome-shell --headless --virtual-monitor 1920x1080 --wayland-display ponto-follow --mode=ubuntu >"$SMOKE_LOG" 2>&1 &
   PID=$!
   sleep 8
@@ -55,6 +56,9 @@ expect "auto after finishing: current=1003"
 expect "next auto, not read yet: current=1004"
 expect "auto advances on pause: current=1005"
 expect "auto advances on reading next: current=1006"
+expect "english: Automatic.* | Error | No API key for Claude | Adapts the format: .* | Ponto settings"
+expect "portuguese: Automática.* | Erro | Sem chave de API do Claude | Adapta o formato: .* | Configurações do Ponto"
+expect "language change: kept=true"
 expect "new answer: pos=-1 current=1002"
 expect "cleared: gliding=false"
 expect "DONE"

@@ -42,9 +42,9 @@ async def test_router_sends_each_model_to_its_provider():
 
 async def test_router_names_the_provider_without_key():
     router = RouterLLM({"gemini": FakeLLM([])})
-    with pytest.raises(MissingKeyError, match="sem chave de API do Claude"):
+    with pytest.raises(MissingKeyError, match="no API key for Claude"):
         await collect(router.stream("claude-opus-5-5", "s", "t"))
-    assert router.missing_key("gemini-3.8-flash", "gpt-6-luna") == "sem chave de API do ChatGPT"
+    assert router.missing_key("gemini-3.8-flash", "gpt-6-luna") == "no API key for ChatGPT"
     assert router.missing_key("gemini-3.8-flash") is None
 
 
@@ -106,7 +106,7 @@ async def test_claude_haiku_has_no_fallback_and_old_models_no_effort():
 
 async def test_claude_refusal_is_a_final_error():
     llm, _, _ = claude([], stop_reason="refusal")
-    with pytest.raises(FinalError, match="Claude recusou"):
+    with pytest.raises(FinalError, match="Claude refused"):
         await collect(llm.stream("claude-opus-5-5", "s", "t"))
 
 
@@ -161,7 +161,7 @@ async def test_openai_failure_and_refusal_raise():
         await collect(chatgpt([failed])[0].stream("gpt-6-luna", "s", "t"))
     with pytest.raises(RuntimeError, match="boom"):
         await collect(chatgpt([NS(type="error", message="boom")])[0].stream("gpt-6-luna", "s", "t"))
-    with pytest.raises(FinalError, match="ChatGPT recusou"):
+    with pytest.raises(FinalError, match="ChatGPT refused"):
         await collect(
             chatgpt([NS(type="response.refusal.done", refusal="no")])[0].stream("gpt-6-luna", "s", "t")
         )
@@ -200,7 +200,7 @@ async def test_deepseek_request_and_chunks():
 
 async def test_deepseek_text_only_model_rejects_screenshot_before_sending():
     llm, create, _ = deepseek([])
-    with pytest.raises(FinalError, match="deepseek-v4-pro não lê imagem"):
+    with pytest.raises(FinalError, match="deepseek-v4-pro can't read images"):
         await collect(llm.stream("deepseek-v4-pro", "s", "t", PNG))
     assert not hasattr(create, "kwargs")
     await collect(llm.stream("deepseek-v4-pro", "s", "t"))

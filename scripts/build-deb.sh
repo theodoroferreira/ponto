@@ -11,24 +11,24 @@ UUID="ponto@local"
 
 usage() {
     cat <<'EOF'
-Uso: ./scripts/build-deb.sh [opções]
+Usage: ./scripts/build-deb.sh [options]
 
-Opções:
-  --version <ver>   Versão do pacote .deb (padrão: lida do pyproject.toml)
-  --output <dir>    Diretório de saída do .deb (padrão: ./dist)
-  --no-face-model   Não embutir face_landmarker.task (3,6 MB) no pacote
-  -h, --help        Mostra esta ajuda
+Options:
+  --version <ver>   Version of the .deb package (default: read from pyproject.toml)
+  --output <dir>    Output directory for the .deb (default: ./dist)
+  --no-face-model   Don't bundle face_landmarker.task (3.6 MB) in the package
+  -h, --help        Show this help
 EOF
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --version)
-            VERSION="${2:?--version exige um valor}"
+            VERSION="${2:?--version needs a value}"
             shift 2
             ;;
         --output)
-            OUT_DIR="${2:?--output exige um valor}"
+            OUT_DIR="${2:?--output needs a value}"
             shift 2
             ;;
         --no-face-model)
@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
             exit 0
             ;;
         *)
-            echo "Opção desconhecida: $1" >&2
+            echo "Unknown option: $1" >&2
             usage >&2
             exit 1
             ;;
@@ -48,7 +48,7 @@ while [ $# -gt 0 ]; do
 done
 
 for cmd in dpkg-deb dpkg uv glib-compile-schemas /usr/bin/python3; do
-    command -v "$cmd" >/dev/null || { echo "Ferramenta obrigatória não encontrada: $cmd" >&2; exit 1; }
+    command -v "$cmd" >/dev/null || { echo "Required tool not found: $cmd" >&2; exit 1; }
 done
 
 if [ -z "$VERSION" ]; then
@@ -75,14 +75,14 @@ mkdir -p \
     "$STAGE/usr/share/doc/ponto" \
     "$STAGE/usr/share/ponto"
 
-echo "==> Empacotando Ponto $VERSION ($ARCH, Python $PY_MAJMIN)"
+echo "==> Packaging Ponto $VERSION ($ARCH, Python $PY_MAJMIN)"
 
-echo "==> Copiando código Python"
+echo "==> Copying Python code"
 cp -a "$REPO/src/ponto" "$STAGE/opt/ponto/app/ponto"
 find "$STAGE/opt/ponto/app" -type d -name "__pycache__" -exec rm -rf {} +
 find "$STAGE/opt/ponto/app" -type f \( -name "*.pyc" -o -name "*.pyo" \) -delete
 
-echo "==> Montando ambiente Python de produção (/opt/ponto/venv)"
+echo "==> Building the production Python environment (/opt/ponto/venv)"
 (cd "$REPO" && uv export --frozen --no-dev --no-emit-project --no-hashes --quiet -o "$WORK/requirements.txt")
 uv venv --quiet --python "$PY_REAL" "$STAGE/opt/ponto/venv"
 uv pip install --quiet --python "$STAGE/opt/ponto/venv/bin/python" --no-compile -r "$WORK/requirements.txt"
@@ -103,7 +103,7 @@ find "$STAGE/opt/ponto" -type f \( -name "*.pyc" -o -name "*.pyo" \) -delete
 /usr/bin/python3 -W ignore::SyntaxWarning -m compileall -q -f -s "$STAGE" -p / \
     -x '/tests?/' "$STAGE/opt/ponto/venv" || true
 
-echo "==> Instalando executáveis (/usr/bin/ponto e /usr/bin/ponto-settings)"
+echo "==> Installing executables (/usr/bin/ponto and /usr/bin/ponto-settings)"
 cat > "$STAGE/usr/bin/ponto" <<'SH'
 #!/bin/sh
 exec /opt/ponto/venv/bin/python3 -m ponto "$@"
@@ -117,7 +117,7 @@ SH
 chmod 0755 "$STAGE/usr/bin/ponto-settings"
 
 if [ "$INCLUDE_FACE_MODEL" -eq 1 ]; then
-    echo "==> Incluindo modelo do rosto (seguir o olhar)"
+    echo "==> Including the face model (eye tracking)"
     USER_MODEL=$(PYTHONPATH="$REPO/src" /usr/bin/python3 -c 'from ponto.face import model_path; print(model_path())')
     MODEL_URL=$(PYTHONPATH="$REPO/src" /usr/bin/python3 -c 'from ponto.face import MODEL_URL; print(MODEL_URL)')
     MODEL_SHA256=$(PYTHONPATH="$REPO/src" /usr/bin/python3 -c 'from ponto.face import MODEL_SHA256; print(MODEL_SHA256)')
@@ -128,7 +128,7 @@ if [ "$INCLUDE_FACE_MODEL" -eq 1 ]; then
         curl -fsSL -o "$TARGET_MODEL" "$MODEL_URL"
     fi
     if ! echo "$MODEL_SHA256  $TARGET_MODEL" | sha256sum -c --status -; then
-        echo "Erro: checksum SHA-256 inválido em face_landmarker.task!" >&2
+        echo "Error: the SHA-256 checksum of face_landmarker.task doesn't match!" >&2
         exit 1
     fi
     chmod 0644 "$TARGET_MODEL"
@@ -136,7 +136,7 @@ else
     rmdir "$STAGE/usr/share/ponto"
 fi
 
-echo "==> Incluindo licenças (/usr/share/doc/ponto/copyright)"
+echo "==> Including licenses (/usr/share/doc/ponto/copyright)"
 cp "$REPO/LICENSE" "$STAGE/usr/share/doc/ponto/LICENSE"
 cat > "$STAGE/usr/share/doc/ponto/copyright" <<'COPY'
 Ponto — https://github.com/theodoroferreira/ponto
@@ -148,11 +148,12 @@ Copyright (c) 2023 LobeHub — MIT License
 COPY
 chmod 0644 "$STAGE/usr/share/doc/ponto/LICENSE" "$STAGE/usr/share/doc/ponto/copyright"
 
-echo "==> Instalando extensão do GNOME Shell ($UUID)"
+echo "==> Installing the GNOME Shell extension ($UUID)"
 cp -a "$REPO/extension/$UUID/." "$STAGE/usr/share/gnome-shell/extensions/$UUID/"
+cp -a "$REPO/src/ponto/locales" "$STAGE/usr/share/gnome-shell/extensions/$UUID/locales"
 glib-compile-schemas "$STAGE/usr/share/gnome-shell/extensions/$UUID/schemas"
 
-echo "==> Instalando serviço systemd --user, ícone e atalho do menu"
+echo "==> Installing the systemd --user service, icon and menu entry"
 sed 's|^ExecStart=.*|ExecStart=/usr/bin/ponto|' \
     "$REPO/systemd/ponto.service.in" > "$STAGE/usr/lib/systemd/user/ponto.service"
 chmod 0644 "$STAGE/usr/lib/systemd/user/ponto.service"
@@ -167,7 +168,7 @@ chmod 0644 "$STAGE/usr/share/icons/hicolor/scalable/apps/local.ponto.Settings.sv
 
 # Sanity check: ensure no temporary staging path leaked into config/wrapper files.
 if grep -rnF "$STAGE" "$STAGE/usr" "$STAGE/opt/ponto/venv/pyvenv.cfg" 2>/dev/null; then
-    echo "Erro: caminho temporário de build vazou para o pacote!" >&2
+    echo "Error: a temporary build path leaked into the package!" >&2
     exit 1
 fi
 
@@ -206,9 +207,9 @@ if [ "$1" = "configure" ]; then
     fi
     cat <<'MSG'
 
-Ponto instalado com sucesso!
-- Abra o app "Ponto" no menu de aplicativos para configurar sua chave de API e ligar o painel.
-- Na primeira instalação no Wayland, faça logout e login uma vez para o GNOME carregar a extensão.
+Ponto installed successfully!
+- Open "Ponto" from the application menu to add your API key and turn the panel on.
+- On the first install on Wayland, log out and back in once so GNOME loads the extension.
 MSG
 fi
 SH
@@ -230,9 +231,9 @@ chmod 0755 "$STAGE/DEBIAN/postrm"
 mkdir -p "$OUT_DIR"
 chmod -R go-w "$STAGE"
 DEB_PATH="$OUT_DIR/ponto_${VERSION}_${ARCH}.deb"
-echo "==> Gerando $DEB_PATH"
+echo "==> Writing $DEB_PATH"
 dpkg-deb --root-owner-group --build -Zzstd "$STAGE" "$DEB_PATH"
 
 ls -lh "$DEB_PATH"
-echo "Pronto! Para instalar em qualquer Ubuntu com GNOME 50:"
+echo "Done! To install on any Ubuntu with GNOME 50:"
 echo "  sudo apt install $DEB_PATH"
