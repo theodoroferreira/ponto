@@ -21,6 +21,23 @@ Ponto listens to your conversation, captures screen context on demand, and rende
 |---|---|
 | ![LeetCode problem in a browser with the Ponto dock and an answer card floating at the top right of the screen](docs/images/overlay-on-screen.png) | ![The same browser window in a screenshot, without the Ponto dock or card](docs/images/overlay-in-capture.png) |
 
+<details>
+<summary><b>Settings app</b></summary>
+
+| Models & keys | Assistants |
+|---|---|
+| ![Models & keys page with the four AI providers, the Gemini key list, and the answer models](docs/images/settings-models.png) | ![Assistants page with the list of assistants and the prompt editor](docs/images/settings-assistants.png) |
+
+| Dock | Reading |
+|---|---|
+| ![Dock page with a live preview and a switch for each button](docs/images/settings-dock.png) | ![Reading page with the reading line preview and voice-driven scrolling options](docs/images/settings-reading.png) |
+
+| Eye tracking (beta) | General |
+|---|---|
+| ![Eye tracking page with the gaze preview, camera, and calibration options](docs/images/settings-gaze.png) | ![General page with theme, interface language, and audio options](docs/images/settings-general.png) |
+
+</details>
+
 ---
 
 ## Features
