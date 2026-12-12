@@ -15,6 +15,33 @@ Ponto listens to your conversation, captures screen context on demand, and rende
 
 ---
 
+## Screenshots
+
+| What you see | What a screenshot captures |
+|---|---|
+| ![Meeting window with the Ponto dock and a teleprompter card floating at the top centre of the screen](docs/images/overlay-on-screen.png) | ![The same meeting window in a GNOME screenshot, without the Ponto dock or card](docs/images/overlay-in-capture.png) |
+
+**Ask about what is on your screen** (`Ctrl+Super+Enter`):
+
+![Wide Ponto card with a formatted answer: key points, a short code block, and the main risk](docs/images/ask-answer.png)
+
+<details>
+<summary><b>Settings app</b></summary>
+
+| Models & keys | Assistants |
+|---|---|
+| ![Models & keys page with the four AI providers and a list of Gemini keys](docs/images/settings-models.png) | ![Assistants page with the prompt editor for an assistant](docs/images/settings-assistants.png) |
+
+| Reading | Eye tracking (beta) |
+|---|---|
+| ![Reading page with the reading line preview and voice-driven scrolling options](docs/images/settings-reading.png) | ![Eye tracking page with the gaze preview, camera, and calibration options](docs/images/settings-gaze.png) |
+
+</details>
+
+<sub>Captured in a demo session: the meeting, answers, and API keys are made up.</sub>
+
+---
+
 ## Features
 
 - **Capture-invisible overlay (GNOME 50 / Wayland)**: Renders directly into the compositor's output framebuffer after screen-capture blits (`Mutter 50`), designed to stay absent from screenshots and screen shares.
