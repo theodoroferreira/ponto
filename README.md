@@ -74,7 +74,7 @@ You can build a self-contained Debian package for Ubuntu / GNOME 50 locally:
 
 ```bash
 ./scripts/build-deb.sh
-sudo apt install ./dist/ponto_0.1.0_amd64.deb
+sudo apt install ./dist/ponto_0.2.0_amd64.deb
 ```
 
 To remove (keeps `~/.config/ponto`): `sudo apt remove ponto`.
