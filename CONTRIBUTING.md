@@ -26,7 +26,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete JSON socket pr
 ### Prerequisites
 - Python 3.12+ and [`uv`](https://docs.astral.sh/uv/)
 - `gjs` and `libglib2.0-bin` (`glib-compile-schemas`) for GNOME extension tests
-- GTK4 + libadwaita (`python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`) for the settings app
+- GTK4 + libadwaita (`python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`) for the settings app
 
 ### Running tests
 

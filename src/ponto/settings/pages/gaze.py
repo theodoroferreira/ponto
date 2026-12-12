@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 import threading
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Adw, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 from ...config import ConfigError
 from ...i18n import decimal, from_wire, localize, message_of, t
@@ -27,6 +29,12 @@ from ..widgets import (
     make_section,
     make_switch,
 )
+
+# The diagram is a small 1920 px wide screen, so the margin is drawn to scale.
+DIAGRAM_SCREEN_W = 1920
+DIAGRAM_DOCK = (54.0, 62.0, 92.0, 20.0)  # where the dock starts: x, y, w, h
+DIAGRAM_GAZE = (244.0, 141.0)
+
 
 def _rounded_rect(cr, x: float, y: float, w: float, h: float, r: float) -> None:
     cr.new_sub_path()
@@ -74,6 +82,7 @@ class GazePage(Gtk.Box):
         self._diagram.set_content_width(300)
         self._diagram.set_content_height(176)
         self._diagram.set_draw_func(self._draw_diagram)
+        self._diagram.set_tooltip_text(t("gaze.diagram_caption"))
         diag_wrap.append(self._diagram)
         hero.append(diag_wrap)
 
@@ -262,62 +271,115 @@ class GazePage(Gtk.Box):
         self._refresh_cameras_async()
 
     def _draw_diagram(self, _area, cr, w: int, h: int) -> None:
-        dark = self._ctx.theme_name == "dark"
+        """The gaze left the margin, so the dock glides until the gaze is on its edge."""
         margin = self._settings.get_int("gaze-margin")
+        pad = margin * w / DIAGRAM_SCREEN_W
+        x, y, dw, dh = DIAGRAM_DOCK
+        gx, gy = DIAGRAM_GAZE
 
-        # Camera lens at top center
-        cr.arc(w / 2, 10, 4, 0, 2 * math.pi)
-        cr.set_source_rgba(17 / 255, 19 / 255, 24 / 255, 1.0)
-        cr.fill()
-        cr.arc(w / 2, 10, 5.5, 0, 2 * math.pi)
-        cr.set_line_width(1.5)
-        cr.set_source_rgba(1, 1, 1, 0.5)
-        cr.stroke()
+        self._draw_camera(cr, w / 2, 12)
 
-        # Dashed margin rectangle
-        pad = 10 + int(margin / 200.0 * 24)
-        dw, dh = 108, 18
-        dx, dy = (w - dw) / 2, 66
-        _rounded_rect(cr, dx - pad, dy - pad * 0.7, dw + 2 * pad, dh + 1.4 * pad, 14)
-        cr.set_dash([5.0, 4.0])
-        cr.set_line_width(1.5)
+        # Margin around the starting spot
+        zone = (x - pad, y - pad, dw + 2 * pad, dh + 2 * pad, dh / 2 + pad)
+        _rounded_rect(cr, *zone)
+        cr.set_source_rgba(1, 1, 1, 0.14)
+        cr.fill_preserve()
+        cr.set_line_width(1.25)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_dash([3.0, 4.0])
         cr.set_source_rgba(1, 1, 1, 0.9)
         cr.stroke()
         cr.set_dash([])
+        self._draw_margin_label(cr, x - pad, y - pad - 6, t("gaze.diagram_margin", px=margin))
 
-        # Dock pill inside margin
-        _rounded_rect(cr, dx, dy, dw, dh, 9)
-        if dark:
-            cr.set_source_rgba(20 / 255, 22 / 255, 28 / 255, 0.85)
-        else:
-            cr.set_source_rgba(1, 1, 1, 0.88)
+        # Same rule as dockDelta() in the extension's gaze.js
+        dx = gx - (x + dw + pad)
+        dy = gy - (y + dh + pad)
+        for progress, alpha in ((0.0, 0.30), (0.5, 0.22), (0.8, 0.38)):
+            self._draw_mini_dock(cr, x + dx * progress, y + dy * progress, dw, dh, alpha)
+        self._draw_mini_dock(cr, x + dx, y + dy, dw, dh, 1.0)
+
+        self._draw_gaze(cr, gx, gy)
+
+    def _draw_camera(self, cr, cx: float, cy: float) -> None:
+        for radius, rgba in (
+            (6.0, (1, 1, 1, 0.45)),
+            (4.75, (0.07, 0.08, 0.10, 1.0)),
+            (2.25, (0.17, 0.25, 0.42, 1.0)),
+        ):
+            cr.arc(cx, cy, radius, 0, 2 * math.pi)
+            cr.set_source_rgba(*rgba)
+            cr.fill()
+        cr.arc(cx - 1.4, cy - 1.4, 0.9, 0, 2 * math.pi)
+        cr.set_source_rgba(1, 1, 1, 0.85)
+        cr.fill()
+
+    def _draw_mini_dock(self, cr, x: float, y: float, w: float, h: float, alpha: float) -> None:
+        """A tiny dock: grip, text and round button. Below alpha 1 it is only a trail."""
+        dark = self._ctx.theme_name == "dark"
+        solid = alpha >= 1.0
+        glass = (0.08, 0.09, 0.11) if dark else (0.98, 0.985, 1.0)
+        ink = (0.93, 0.95, 0.98) if dark else (0.055, 0.067, 0.086)
+
+        if solid:
+            for spread, shade in ((4.0, 0.04), (2.5, 0.06), (1.0, 0.08)):
+                _rounded_rect(
+                    cr, x - spread, y - spread + 2.5, w + 2 * spread, h + 2 * spread, h / 2 + spread
+                )
+                cr.set_source_rgba(0.04, 0.09, 0.18, shade)
+                cr.fill()
+
+        _rounded_rect(cr, x, y, w, h, h / 2)
+        cr.set_source_rgba(*glass, 0.94 * alpha)
         cr.fill_preserve()
         cr.set_line_width(1.0)
-        cr.set_source_rgba(1, 1, 1, 0.35 if dark else 0.95)
+        cr.set_source_rgba(1, 1, 1, (0.28 if dark else 1.0) * alpha)
         cr.stroke()
+        if not solid:
+            return
 
-        # Gaze dot outside margin
-        gx, gy = 203, 125
-        cr.arc(gx, gy, 13, 0, 2 * math.pi)
-        cr.set_source_rgba(62 / 255, 130 / 255, 247 / 255, 0.3)
-        cr.fill()
-        cr.arc(gx, gy, 7, 0, 2 * math.pi)
-        cr.set_source_rgba(62 / 255, 130 / 255, 247 / 255, 1.0)
+        cy = y + h / 2
+        for col in (0, 1):
+            for row in (-1, 0, 1):
+                cr.arc(x + 9 + col * 3.5, cy + row * 3.5, 0.9, 0, 2 * math.pi)
+                cr.set_source_rgba(*ink, 0.4)
+                cr.fill()
+        for bx, bw, ink_alpha in ((19, 24, 0.75), (47, 14, 0.35)):
+            _rounded_rect(cr, x + bx, cy - 2, bw, 4, 2)
+            cr.set_source_rgba(*ink, ink_alpha)
+            cr.fill()
+        cr.arc(x + w - h / 2, cy, 6, 0, 2 * math.pi)
+        cr.set_source_rgba(*ink, 0.14)
         cr.fill()
 
-        # Labels with crisp drop shadow for legibility on bright wall areas
-        cr.select_font_face("Inter", 0, 1)
-        cr.set_font_size(10.5)
-        for tx, ty, txt in (
-            (156, 112, t("gaze.diagram_margin", px=margin)),
-            (10, h - 10, t("gaze.diagram_caption")),
-        ):
-            cr.set_source_rgba(0, 0, 0, 0.55)
-            cr.move_to(tx, ty + 1)
-            cr.show_text(txt)
-            cr.set_source_rgba(1, 1, 1, 0.98)
-            cr.move_to(tx, ty)
-            cr.show_text(txt)
+    def _draw_gaze(self, cr, cx: float, cy: float) -> None:
+        glow = cairo.RadialGradient(cx, cy, 4, cx, cy, 22)
+        glow.add_color_stop_rgba(0, 62 / 255, 130 / 255, 247 / 255, 0.55)
+        glow.add_color_stop_rgba(1, 62 / 255, 130 / 255, 247 / 255, 0.0)
+        cr.arc(cx, cy, 22, 0, 2 * math.pi)
+        cr.set_source(glow)
+        cr.fill()
+        cr.arc(cx, cy, 7.5, 0, 2 * math.pi)
+        cr.set_source_rgba(1, 1, 1, 1)
+        cr.fill()
+        cr.arc(cx, cy, 5.25, 0, 2 * math.pi)
+        cr.set_source_rgba(31 / 255, 111 / 255, 235 / 255, 1)
+        cr.fill()
+
+    def _draw_margin_label(self, cr, x: float, bottom: float, text: str) -> None:
+        layout = self._diagram.create_pango_layout(text)
+        font = self._diagram.get_pango_context().get_font_description().copy()
+        font.set_absolute_size(10.5 * Pango.SCALE)
+        font.set_weight(Pango.Weight.SEMIBOLD)
+        layout.set_font_description(font)
+        tw, th = layout.get_pixel_size()
+        bw, bh = tw + 14, th + 4
+        _rounded_rect(cr, x, bottom - bh, bw, bh, bh / 2)
+        cr.set_source_rgba(0.05, 0.11, 0.22, 0.62)
+        cr.fill()
+        cr.set_source_rgba(1, 1, 1, 1)
+        cr.move_to(x + 7, bottom - bh + 2)
+        PangoCairo.show_layout(cr, layout)
 
     def _refresh_cameras_async(self) -> None:
         def worker() -> None:
