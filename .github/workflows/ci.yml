@@ -1,0 +1,37 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Run pytest
+        run: uv run pytest -q
+
+  extension-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GJS and Pango typelibs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gjs gir1.2-pango-1.0 libglib2.0-bin
+      - name: Compile GSettings schema
+        run: glib-compile-schemas extension/ponto@local/schemas
+      - name: Run GJS tests
+        run: |
+          for f in extension/tests/*.test.js; do
+            echo "== $f =="
+            gjs -m "$f"
+          done

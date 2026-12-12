@@ -1,0 +1,10 @@
+{
+  "uuid": "ponto@local",
+  "name": "Ponto",
+  "description": "Real-time teleprompter overlay invisible to screen capture, recordings, and screen sharing.",
+  "url": "https://github.com/theodoroferreira/ponto",
+  "shell-version": [
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.ponto"
+}

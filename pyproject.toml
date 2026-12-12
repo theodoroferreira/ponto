@@ -1,0 +1,36 @@
+[project]
+name = "ponto"
+version = "0.1.0"
+description = "Capture-invisible real-time teleprompter assistant for interviews, meetings, and presentations"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Theodoro Ferreira" }]
+requires-python = ">=3.12"
+keywords = ["teleprompter", "gnome-shell", "wayland", "assistant", "eye-tracking", "ai"]
+dependencies = [
+    "anthropic>=2.20.0",
+    "google-genai",
+    "mediapipe>=1.2.3",
+    "numpy>=2.5.4",
+    "openai>=3.67.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/theodoroferreira/ponto"
+Repository = "https://github.com/theodoroferreira/ponto"
+Issues = "https://github.com/theodoroferreira/ponto/issues"
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ponto"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

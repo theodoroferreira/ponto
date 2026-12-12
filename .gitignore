@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.superpowers/
+.claude/
+.ruff_cache/
+*.png
+!docs/images/*.png
+.pytest_cache/
+*.egg-info/
+gschemas.compiled
+docs/cv
+dist/

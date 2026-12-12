@@ -1,0 +1,16 @@
+[Unit]
+Description=Ponto capture-invisible teleprompter assistant engine
+PartOf=graphical-session.target
+After=graphical-session.target pipewire-pulse.service
+
+[Service]
+Type=simple
+ExecStart=@REPO@/.venv/bin/python -m ponto
+EnvironmentFile=-%h/.config/ponto/env
+Restart=on-failure
+RestartSec=2
+# Exit 2 = configuration error (e.g. missing key): do not restart in a loop.
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=graphical-session.target

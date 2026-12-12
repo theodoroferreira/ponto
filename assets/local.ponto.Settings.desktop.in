@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ponto
+Comment=Configurações do Ponto
+Exec=env PYTHONPATH=@REPO@/src /usr/bin/python3 -m ponto.settings
+Icon=local.ponto.Settings
+Terminal=false
+Categories=Utility;Settings;
+Keywords=ponto;teleprompter;configuracoes;settings;
+StartupWMClass=local.ponto.Settings
+StartupNotify=true
